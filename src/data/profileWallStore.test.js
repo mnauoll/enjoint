@@ -1,0 +1,376 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  WALL_REACTION_EMOJIS,
+  addWallPost,
+  addWallReply,
+  canDeleteWallItem,
+  countWallComments,
+  deleteWallPost,
+  deleteWallReply,
+  formatRelativeTime,
+  getWallPosts,
+  subscribeToProfileWall,
+  toggleWallReaction,
+} from "./profileWallStore.js";
+
+function createMemoryStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    getItem(key) {
+      return map.has(key) ? map.get(key) : null;
+    },
+    setItem(key, value) {
+      map.set(key, String(value));
+    },
+    removeItem(key) {
+      map.delete(key);
+    },
+  };
+}
+
+describe("profileWallStore — seeding and adding posts", () => {
+  it("exposes the 6 curated reaction emojis", () => {
+    assert.deepEqual(WALL_REACTION_EMOJIS, ["🔥", "🎉", "❤️", "😂", "👍", "🤘"]);
+  });
+
+  it("seeds initial posts when a profile has never been written to storage and isolates profiles", () => {
+    const storage = createMemoryStorage();
+    const seedPosts = [
+      {
+        id: "seed-1",
+        authorKey: "friend-michael",
+        authorName: "Michael Busch",
+        authorAvatar: "/avatars/michael.png",
+        text: "Had a blast at the evening walk!",
+        createdAt: "2026-04-01T12:00:00.000Z",
+        reactions: { "🔥": 2, "🎉": ["friend-jane"] },
+        replies: [],
+      },
+    ];
+
+    const janePosts = getWallPosts("jane", seedPosts, storage);
+    assert.equal(janePosts.length, 1);
+    assert.equal(janePosts[0].id, "seed-1");
+    assert.equal(janePosts[0].authorName, "Michael Busch");
+    assert.equal(janePosts[0].reactions["🔥"].length, 2);
+    assert.deepEqual(janePosts[0].reactions["🎉"], ["friend-jane"]);
+
+    const alexPosts = getWallPosts("alex", [], storage);
+    assert.deepEqual(alexPosts, []);
+  });
+
+  it("adds text, photo-only, and text+photo posts, persists them, and rejects empty posts", () => {
+    const storage = createMemoryStorage();
+
+    const emptyAttempt = addWallPost(
+      "jane",
+      { authorKey: "me", authorName: "Alex", text: "   ", photo: "" },
+      { storage },
+    );
+    assert.deepEqual(emptyAttempt, []);
+    assert.equal(storage.getItem("enjoint-profile-wall:jane"), null);
+
+    const afterText = addWallPost(
+      "jane",
+      {
+        authorKey: "me",
+        authorName: "Alex",
+        text: "  Great meeting you!  ",
+        createdAt: "2026-04-10T10:00:00.000Z",
+      },
+      { storage },
+    );
+    assert.equal(afterText.length, 1);
+    assert.equal(afterText[0].text, "Great meeting you!");
+    assert.equal(afterText[0].photo, "");
+
+    const afterPhotoOnly = addWallPost(
+      "jane",
+      {
+        authorKey: "me",
+        authorName: "Alex",
+        text: "",
+        photo: "data:image/jpeg;base64,abc123",
+        createdAt: "2026-04-10T11:00:00.000Z",
+      },
+      { storage },
+    );
+    assert.equal(afterPhotoOnly.length, 2);
+    assert.equal(afterPhotoOnly[0].photo, "data:image/jpeg;base64,abc123");
+    assert.equal(afterPhotoOnly[1].text, "Great meeting you!");
+
+    // Persisted across reloads without re-seeding
+    const reloaded = getWallPosts(
+      "jane",
+      [{ id: "seed-ignored", authorKey: "x", authorName: "X", text: "Seed" }],
+      storage,
+    );
+    assert.equal(reloaded.length, 2);
+    assert.equal(reloaded[0].photo, "data:image/jpeg;base64,abc123");
+  });
+});
+
+describe("profileWallStore — replies and emoji reactions", () => {
+  it("appends 1-level replies chronologically to a target post and rejects empty replies", () => {
+    const storage = createMemoryStorage();
+    const seedPosts = [
+      {
+        id: "post-1",
+        authorKey: "michael",
+        authorName: "Michael Busch",
+        text: "See you at the art museum!",
+        createdAt: "2026-04-08T10:00:00.000Z",
+      },
+    ];
+
+    const ignored = addWallReply(
+      "jane",
+      "post-1",
+      { authorKey: "alex", authorName: "Alex", text: "   " },
+      { seedPosts, storage },
+    );
+    assert.equal(ignored[0].replies.length, 0);
+
+    const afterFirst = addWallReply(
+      "jane",
+      "post-1",
+      {
+        id: "reply-1",
+        authorKey: "jane",
+        authorName: "Jane Cooper",
+        text: "Can't wait!",
+        createdAt: "2026-04-08T11:00:00.000Z",
+      },
+      { seedPosts, storage },
+    );
+    const afterSecond = addWallReply(
+      "jane",
+      "post-1",
+      {
+        id: "reply-2",
+        authorKey: "alex",
+        authorName: "Alex Morgan",
+        text: "Count me in too",
+        createdAt: "2026-04-08T12:00:00.000Z",
+      },
+      { seedPosts, storage },
+    );
+
+    assert.equal(afterFirst[0].replies.length, 1);
+    assert.equal(afterSecond[0].replies.length, 2);
+    assert.equal(afterSecond[0].replies[0].id, "reply-1");
+    assert.equal(afterSecond[0].replies[1].id, "reply-2");
+    assert.equal(afterSecond[0].replies[1].text, "Count me in too");
+  });
+
+  it("toggles curated emoji reactions per actorKey and ignores unsupported emojis", () => {
+    const storage = createMemoryStorage();
+    const seedPosts = [
+      {
+        id: "post-1",
+        authorKey: "michael",
+        authorName: "Michael Busch",
+        text: "Awesome night!",
+        createdAt: "2026-04-08T10:00:00.000Z",
+      },
+    ];
+
+    const added = toggleWallReaction("jane", "post-1", "🔥", "alex", {
+      seedPosts,
+      storage,
+    });
+    assert.deepEqual(added[0].reactions["🔥"], ["alex"]);
+
+    const secondActor = toggleWallReaction("jane", "post-1", "🔥", "jane", {
+      seedPosts,
+      storage,
+    });
+    assert.deepEqual(secondActor[0].reactions["🔥"], ["alex", "jane"]);
+
+    const toggledOff = toggleWallReaction("jane", "post-1", "🔥", "alex", {
+      seedPosts,
+      storage,
+    });
+    assert.deepEqual(toggledOff[0].reactions["🔥"], ["jane"]);
+
+    const allRemoved = toggleWallReaction("jane", "post-1", "🔥", "jane", {
+      seedPosts,
+      storage,
+    });
+    assert.equal(allRemoved[0].reactions["🔥"], undefined);
+
+    const unknownIgnored = toggleWallReaction("jane", "post-1", "🦄", "alex", {
+      seedPosts,
+      storage,
+    });
+    assert.deepEqual(unknownIgnored[0].reactions, {});
+  });
+});
+
+describe("profileWallStore — deletion permissions, timestamps, and resilience", () => {
+  it("enforces delete permissions for posts: author OR profile owner only, and persists empty wall without re-seeding", () => {
+    const storage = createMemoryStorage();
+    const seedPosts = [
+      {
+        id: "post-1",
+        authorKey: "michael",
+        authorName: "Michael Busch",
+        text: "Hello from Poznan!",
+        createdAt: "2026-04-08T10:00:00.000Z",
+      },
+      {
+        id: "post-2",
+        authorKey: "alex",
+        authorName: "Alex Morgan",
+        text: "See you soon!",
+        createdAt: "2026-04-09T10:00:00.000Z",
+      },
+    ];
+
+    assert.equal(canDeleteWallItem(seedPosts[0], "stranger", false), false);
+    assert.equal(canDeleteWallItem(seedPosts[0], "", false), false);
+    assert.equal(canDeleteWallItem(seedPosts[0], "michael", false), true);
+    assert.equal(canDeleteWallItem(seedPosts[0], "jane", true), true);
+
+    // Unauthorized visitor cannot delete someone else's post
+    const blocked = deleteWallPost("jane", "post-1", {
+      actorKey: "alex",
+      isProfileOwner: false,
+      seedPosts,
+      storage,
+    });
+    assert.equal(blocked.length, 2);
+
+    // Author can delete their own post on someone else's Profile Wall
+    const afterAuthorDelete = deleteWallPost("jane", "post-2", {
+      actorKey: "alex",
+      isProfileOwner: false,
+      seedPosts,
+      storage,
+    });
+    assert.equal(afterAuthorDelete.length, 1);
+    assert.equal(afterAuthorDelete[0].id, "post-1");
+
+    // Profile owner can delete another member's post on their own Profile Wall
+    const afterOwnerDelete = deleteWallPost("jane", "post-1", {
+      actorKey: "jane",
+      isProfileOwner: true,
+      seedPosts,
+      storage,
+    });
+    assert.deepEqual(afterOwnerDelete, []);
+
+    // Reloading after deleting all seeded posts stays empty (does NOT re-seed)
+    assert.deepEqual(getWallPosts("jane", seedPosts, storage), []);
+  });
+
+  it("enforces delete permissions for 1-level replies: author OR profile owner only", () => {
+    const storage = createMemoryStorage();
+    const seedPosts = [
+      {
+        id: "post-1",
+        authorKey: "michael",
+        authorName: "Michael Busch",
+        text: "Anyone up for coffee?",
+        createdAt: "2026-04-08T10:00:00.000Z",
+        replies: [
+          {
+            id: "reply-1",
+            authorKey: "alex",
+            authorName: "Alex Morgan",
+            text: "Yes! 3pm works.",
+            createdAt: "2026-04-08T11:00:00.000Z",
+          },
+          {
+            id: "reply-2",
+            authorKey: "ronald",
+            authorName: "Ronald Richards",
+            text: "Same here!",
+            createdAt: "2026-04-08T12:00:00.000Z",
+          },
+        ],
+      },
+    ];
+
+    // Unauthorized user cannot delete Ronald's reply
+    const blocked = deleteWallReply("jane", "post-1", "reply-2", {
+      actorKey: "alex",
+      isProfileOwner: false,
+      seedPosts,
+      storage,
+    });
+    assert.equal(blocked[0].replies.length, 2);
+
+    // Reply author can delete their own reply
+    const afterAuthorDelete = deleteWallReply("jane", "post-1", "reply-1", {
+      actorKey: "alex",
+      isProfileOwner: false,
+      seedPosts,
+      storage,
+    });
+    assert.equal(afterAuthorDelete[0].replies.length, 1);
+    assert.equal(afterAuthorDelete[0].replies[0].id, "reply-2");
+
+    // Profile owner can delete any reply on their own wall
+    const afterOwnerDelete = deleteWallReply("jane", "post-1", "reply-2", {
+      actorKey: "jane",
+      isProfileOwner: true,
+      seedPosts,
+      storage,
+    });
+    assert.deepEqual(afterOwnerDelete[0].replies, []);
+  });
+
+  it("counts total wall comments (posts + replies) and formats relative timestamps", () => {
+    assert.equal(
+      countWallComments([
+        { id: "p1", replies: [{ id: "r1" }, { id: "r2" }] },
+        { id: "p2", replies: [] },
+      ]),
+      4,
+    );
+    assert.equal(countWallComments([]), 0);
+
+    const now = Date.parse("2026-04-15T12:00:00.000Z");
+    assert.equal(formatRelativeTime("2026-04-15T11:59:40.000Z", now), "Just now");
+    assert.equal(formatRelativeTime("2026-04-15T12:05:00.000Z", now), "Just now");
+    assert.equal(formatRelativeTime("2026-04-15T11:59:00.000Z", now), "1 minute ago");
+    assert.equal(formatRelativeTime("2026-04-15T11:45:00.000Z", now), "15 minutes ago");
+    assert.equal(formatRelativeTime("2026-04-15T11:00:00.000Z", now), "1 hour ago");
+    assert.equal(formatRelativeTime("2026-04-15T10:00:00.000Z", now), "2 hours ago");
+    assert.equal(formatRelativeTime("2026-04-14T12:00:00.000Z", now), "1 day ago");
+    assert.equal(formatRelativeTime("2026-04-09T12:00:00.000Z", now), "6 days ago");
+    assert.equal(formatRelativeTime("2026-04-01T12:00:00.000Z", now), "2 weeks ago");
+    assert.equal(formatRelativeTime("2026-02-10T12:00:00.000Z", now), "2 months ago");
+    assert.equal(formatRelativeTime("2025-01-01T12:00:00.000Z", now), "1 year ago");
+    assert.equal(formatRelativeTime("invalid-date", now), "");
+  });
+
+  it("handles corrupted JSON, throwing storage, and safe non-browser subscriptions", () => {
+    const corrupted = createMemoryStorage({
+      "enjoint-profile-wall:jane": "{bad json",
+    });
+    const seed = [{ id: "s1", authorKey: "m", authorName: "M", text: "Hi" }];
+    assert.equal(getWallPosts("jane", seed, corrupted).length, 1);
+
+    const throwingStorage = {
+      getItem() {
+        throw new Error("Blocked");
+      },
+      setItem() {
+        throw new Error("QuotaExceeded");
+      },
+    };
+    const next = addWallPost(
+      "jane",
+      { authorKey: "me", authorName: "Alex", text: "Still returns in-memory state" },
+      { storage: throwingStorage },
+    );
+    assert.equal(next.length, 1);
+
+    const unsubscribe = subscribeToProfileWall(() => {});
+    assert.equal(typeof unsubscribe, "function");
+    assert.doesNotThrow(() => unsubscribe());
+  });
+});
