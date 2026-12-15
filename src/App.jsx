@@ -4,6 +4,7 @@ import Chat from "./pages/Chat";
 import ExplorePage from "./pages/ExplorePage";
 import FriendsPage from "./pages/FriendsPage";
 import MyEventsPage from "./pages/MyEventsPage";
+import ProfilePage from "./pages/ProfilePage";
 import SettingsPage from "./pages/SettingsPage";
 import {
   adaptMapEvent,
@@ -31,6 +32,7 @@ function getSavedProfileGender() {
 
 function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
   const [activeTab, setActiveTab] = useState("Explore Map");
+  const [profileTarget, setProfileTarget] = useState(null);
   const [events, setEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [eventsError, setEventsError] = useState("");
@@ -354,6 +356,23 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
     setActiveTab("Chat");
   };
 
+  const handleTabChange = (tab) => {
+    if (tab === "Profile") {
+      setProfileTarget(null);
+    }
+    setActiveTab(tab);
+  };
+
+  const handleOpenOwnProfile = () => {
+    setProfileTarget(null);
+    setActiveTab("Profile");
+  };
+
+  const handleOpenProfile = (member) => {
+    setProfileTarget(member || null);
+    setActiveTab("Profile");
+  };
+
   const visibleEvents = events.filter((event) => isEventVisibleToGender(event, userGender));
   const joinedEventIds = new Set(
     myEventGroups.joined.map((event) => event.id),
@@ -370,12 +389,24 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
         createdEvents: myEventGroups.created,
       }}
     >
-      {activeTab === "Friends" ? (
+      {activeTab === "Profile" ? (
+        <ProfilePage
+          eventHistory={myEventGroups.history}
+          isDark={isDark}
+          onOpenChat={handleOpenFriendChat}
+          onOpenOwnProfile={handleOpenOwnProfile}
+          onOpenProfile={handleOpenProfile}
+          onTabChange={handleTabChange}
+          profileTarget={profileTarget}
+          setIsDark={setIsDark}
+          user={user}
+        />
+      ) : activeTab === "Friends" ? (
         <FriendsPage
           accessToken={accessToken}
           isDark={isDark}
           setIsDark={setIsDark}
-          onTabChange={setActiveTab}
+          onTabChange={handleTabChange}
           events={inviteableEvents}
           onOpenChat={handleOpenFriendChat}
           user={user}
@@ -389,7 +420,7 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
           isDark={isDark}
           onRetryEvents={handleRetryEvents}
           setIsDark={setIsDark}
-          onTabChange={setActiveTab}
+          onTabChange={handleTabChange}
           onCreateEvent={handleCreateFromMyEvents}
           onUpdateEvent={handleUpdateEvent}
           onDeleteEvent={handleDeleteEvent}
@@ -404,7 +435,7 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
           onUserUpdated={onUserUpdated}
           onSessionEnded={onSessionEnded}
           setIsDark={setIsDark}
-          onTabChange={setActiveTab}
+          onTabChange={handleTabChange}
           onProfileSaved={(profile) => setUserGender(profile.gender)}
           user={user}
         />
@@ -412,7 +443,7 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
         <Chat
           isDark={isDark}
           setIsDark={setIsDark}
-          onTabChange={setActiveTab}
+          onTabChange={handleTabChange}
           chatRequest={chatRequest}
           onChatRequestHandled={() => setChatRequest(null)}
           user={user}
@@ -429,7 +460,7 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
           onCreateEventRequestHandled={handleCreateEventRequestHandled}
           accessToken={accessToken}
           isDark={isDark}
-          onTabChange={setActiveTab}
+          onTabChange={handleTabChange}
           setIsDark={setIsDark}
           user={user}
           onUserUpdated={onUserUpdated}
