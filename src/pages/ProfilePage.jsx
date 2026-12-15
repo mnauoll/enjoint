@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import AppHeader from "../components/AppHeader";
 import ProfileEventHistoryCard from "../components/profile/ProfileEventHistoryCard";
 import ProfileIdentityCard from "../components/profile/ProfileIdentityCard";
+import ProfileStampsSection from "../components/profile/ProfileStampsSection";
 import ProfileWallCard from "../components/profile/ProfileWallCard";
 import { resolveMemberProfile } from "../data/mockProfiles";
 import { DEFAULT_BANNER_URL } from "../data/profilePresets";
@@ -125,19 +126,11 @@ export default function ProfilePage({
 
           {/* Stamps slot (Ticket 07) */}
           <div className="min-w-0 lg:h-full">
-            <section
-              aria-label="Stamps"
-              className="flex h-full min-h-[240px] flex-col justify-between rounded-3xl bg-white p-7 shadow-[0_10px_30px_rgba(0,0,0,0.10)] dark:border dark:border-[#242333] dark:bg-[#111118] dark:shadow-[0_16px_36px_rgba(0,0,0,0.42)]"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-rubik text-[22px] font-bold text-[#18181B] sm:text-[24px] dark:text-[#F5F5F7]">
-                  Stamps
-                </h2>
-              </div>
-              <p className="my-auto py-6 text-center text-[14px] text-[#777777] dark:text-[#848699]">
-                No stamps received yet.
-              </p>
-            </section>
+            <ProfileStampsSection
+              currentUser={user}
+              isOwnProfile={isOwnProfile}
+              member={activeMember}
+            />
           </div>
 
           {/* Profile Wall slot (Ticket 06) */}
