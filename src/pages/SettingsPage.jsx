@@ -12,39 +12,15 @@ import {
   X,
 } from "lucide-react";
 import AppHeader from "../components/AppHeader";
+import InterestIcon from "../components/InterestIcon";
 import { apiRequest } from "../api";
+import {
+  INTERESTS,
+  MIN_INTERESTS,
+  getInterestLabel,
+  normalizeInterests,
+} from "../data/interests";
 import { addNotification } from "../notifications";
-
-const INTERESTS = [
-  { id: "photography", label: "Photography" },
-  { id: "shopping", label: "Shopping" },
-  { id: "karaoke", label: "Karaoke" },
-  { id: "cooking", label: "Cooking" },
-  { id: "yoga", label: "Yoga" },
-  { id: "tennis", label: "Tennis" },
-  { id: "run", label: "Run" },
-  { id: "art", label: "Art" },
-  { id: "drink", label: "Drink" },
-  { id: "videogames", label: "Video games" },
-  { id: "extreme", label: "Extreme" },
-  { id: "music", label: "Music" },
-  { id: "swimming", label: "Swimming" },
-  { id: "traveling", label: "Traveling" },
-];
-
-function normalizeInterests(interests) {
-  const normalizedInterests = interests.map((interest) => {
-    const normalizedValue = interest.trim().toLowerCase().replace(/[\s_-]+/g, "");
-    const matchingInterest = INTERESTS.find(({ id, label }) =>
-      [id, label].some(
-        (value) => value.toLowerCase().replace(/[\s_-]+/g, "") === normalizedValue,
-      ),
-    );
-    return matchingInterest?.id || interest.trim();
-  });
-
-  return [...new Set(normalizedInterests)];
-}
 
 function getProfileFromUser(user) {
   return {
@@ -272,7 +248,7 @@ export default function SettingsPage({
       setError("Enter a bio between 1 and 1000 characters.");
       return;
     }
-    if (interestsChanged && profile.interests.length < 4) {
+    if (interestsChanged && profile.interests.length < MIN_INTERESTS) {
       setError("Select at least four interests before saving.");
       return;
     }
@@ -722,18 +698,18 @@ export default function SettingsPage({
 
               <SettingsPanel isDark={isDark} title="Hobbies and interests">
                 <p className={`mt-2 text-[10px] ${mutedText}`}>Select at least four interests to help people find common ground.</p>
-                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {INTERESTS.map(({ id, label }) => {
                     const selected = profile.interests.includes(id);
                     return (
                       <button
                         aria-pressed={selected}
-                        className={`h-9 rounded-lg border px-2 text-left text-[10px] transition ${
+                        className={`flex h-9 cursor-pointer items-center gap-2 rounded-xl border px-2.5 text-left text-[11px] transition ${
                           selected
-                            ? "border-[#ff7fc0] bg-[#ff7fc0] font-semibold text-[#24141d]"
+                            ? "border-[#ff7fc0] bg-[#ff7fc0] font-semibold text-[#24141d] shadow-[0_2px_10px_rgba(255,127,192,0.28)]"
                             : isDark
-                              ? "border-[#252d37] bg-[#1b222c] hover:border-[#ff7fc0]"
-                              : "border-gray-200 bg-gray-100 hover:border-[#ff7fc0]"
+                              ? "border-[#29313b] bg-[#1b222c] text-white hover:border-[#ff7fc0] hover:bg-[#222a36]"
+                              : "border-[#e6e7ec] bg-[#f8f8fa] text-[#262626] hover:border-[#ff7fc0] hover:bg-[#fff6fb]"
                         }`}
                         key={id}
                         onClick={() => updateProfile(
@@ -744,13 +720,38 @@ export default function SettingsPage({
                         )}
                         type="button"
                       >
-                        {label}
+                        <span
+                          className={`flex size-4 shrink-0 items-center justify-center ${
+                            selected
+                              ? "text-[#24141d]"
+                              : isDark
+                                ? "text-[#ff7fc0]"
+                                : "text-[#d94d93]"
+                          }`}
+                        >
+                          <InterestIcon height={14} id={id} width={15} />
+                        </span>
+                        <span className="truncate">{label}</span>
                       </button>
                     );
                   })}
                 </div>
-                <p className={`mt-3 text-[10px] ${profile.interests.length >= 4 ? "text-emerald-500" : "text-amber-500"}`}>
-                  {profile.interests.length} selected · Minimum four required
+                <p
+                  className={`mt-3 flex items-center gap-1.5 text-[10px] font-medium ${
+                    profile.interests.length >= MIN_INTERESTS
+                      ? "text-[#328146] dark:text-emerald-400"
+                      : "text-amber-600 dark:text-amber-400"
+                  }`}
+                >
+                  {profile.interests.length >= MIN_INTERESTS && (
+                    <Check className="shrink-0" size={12} />
+                  )}
+                  <span>
+                    {profile.interests.length} options selected ·{" "}
+                    {profile.interests.length >= MIN_INTERESTS
+                      ? "Minimum of four met"
+                      : "Minimum four required"}
+                  </span>
                 </p>
               </SettingsPanel>
 
@@ -808,11 +809,7 @@ export default function SettingsPage({
               </p>
               <p className="mt-3 text-[9px] leading-relaxed text-[#e65a9c]">
                 {profile.interests
-                  .map(
-                    (interest) =>
-                      INTERESTS.find((option) => option.id === interest)?.label ||
-                      interest,
-                  )
+                  .map((interest) => getInterestLabel(interest))
                   .join(" · ")}
               </p>
               <p className={`mt-3 text-[9px] ${mutedText}`}>Changes appear on your profile after you save.</p>
