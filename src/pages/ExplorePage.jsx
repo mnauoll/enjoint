@@ -26,6 +26,7 @@ export default function ExplorePage({
   onCreatedEvent: propOnCreatedEvent,
   onJoinEvent: propOnJoinEvent,
   onOpenChat: propOnOpenChat,
+  onOpenProfile,
   shouldOpenCreateEvent = false,
   onCreateEventRequestHandled,
   eventsLoading = false,
@@ -598,6 +599,7 @@ export default function ExplorePage({
           isJoined={joinedEventIds.has(activeEvent.id)}
           onClose={() => setActiveEvent(null)}
           onJoin={handleJoinEvent}
+          onOpenProfile={onOpenProfile}
         />
       )}
 

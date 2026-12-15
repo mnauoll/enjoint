@@ -343,11 +343,22 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
   };
 
   const handleOpenFriendChat = (friend) => {
+    const friendName = friend?.name || friend?.username || "Enjoint member";
+    const friendId = friend?.friendId || friend?.id || friendName;
     setChatRequest({
-      id: `friend-${friend.id}`,
+      id: `friend-${friendId}`,
       kind: "private",
-      title: friend.name,
-      initials: friend.initials || friend.name.split(/\s+/).map((word) => word[0]).join("").slice(0, 2).toUpperCase(),
+      title: friendName,
+      initials:
+        friend?.initials ||
+        friendName
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((word) => word[0])
+          .join("")
+          .slice(0, 2)
+          .toUpperCase() ||
+        "?",
       subtitle: "Friend",
       preview: "Start a conversation",
       previewTime: "Now",
@@ -394,6 +405,7 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
           eventHistory={myEventGroups.history}
           isDark={isDark}
           onOpenChat={handleOpenFriendChat}
+          onOpenFriendChat={handleOpenFriendChat}
           onOpenOwnProfile={handleOpenOwnProfile}
           onOpenProfile={handleOpenProfile}
           onTabChange={handleTabChange}
@@ -409,6 +421,7 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
           onTabChange={handleTabChange}
           events={inviteableEvents}
           onOpenChat={handleOpenFriendChat}
+          onOpenProfile={handleOpenProfile}
           user={user}
         />
       ) : activeTab === "My Events" ? (
@@ -426,6 +439,7 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
           onDeleteEvent={handleDeleteEvent}
           onLeaveEvent={handleLeaveEvent}
           onOpenChat={handleOpenEventChat}
+          onOpenProfile={handleOpenProfile}
           user={user}
         />
       ) : activeTab === "Settings" ? (
@@ -456,6 +470,7 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
           onCreatedEvent={handleCreatedEvent}
           onJoinEvent={handleJoinEvent}
           onOpenChat={handleOpenEventChat}
+          onOpenProfile={handleOpenProfile}
           shouldOpenCreateEvent={shouldOpenCreateEvent}
           onCreateEventRequestHandled={handleCreateEventRequestHandled}
           accessToken={accessToken}

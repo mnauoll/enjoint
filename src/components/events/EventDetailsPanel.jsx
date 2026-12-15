@@ -24,6 +24,7 @@ export default function EventDetailsPanel({
   isJoined,
   onClose,
   onJoin,
+  onOpenProfile,
 }) {
   const [isSaved, setIsSaved] = useState(false);
   const capacity = getEventCapacity(event);
@@ -76,7 +77,18 @@ export default function EventDetailsPanel({
         <h2 className="mt-2 text-xl leading-tight font-bold">{event.title}</h2>
 
         <p className={`mt-3 text-xs ${isDark ? "text-white/60" : "text-gray-500"}`}>
-          Hosted by <span className="font-semibold text-current">{host}</span>
+          Hosted by{" "}
+          {onOpenProfile && host !== "Event host" ? (
+            <button
+              className="cursor-pointer font-semibold text-current underline-offset-2 transition hover:text-[#ff65ac] hover:underline"
+              onClick={() => onOpenProfile({ username: host, name: host })}
+              type="button"
+            >
+              {host}
+            </button>
+          ) : (
+            <span className="font-semibold text-current">{host}</span>
+          )}
         </p>
 
         <div
@@ -126,6 +138,7 @@ export default function EventDetailsPanel({
           eventId={event.id}
           host={host}
           isDark={isDark}
+          onOpenProfile={onOpenProfile}
           participantCount={participantCount}
         />
 
