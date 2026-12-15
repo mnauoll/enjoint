@@ -157,7 +157,10 @@ function receivedKeyFor(recipientOrKey) {
 
 export function normalizeStampDesign(raw, fallback = DEFAULT_STAMP_DESIGN) {
   const safeFallback = {
-    iconId: resolveStampIconId(fallback?.iconId, DEFAULT_STAMP_DESIGN.iconId),
+    iconId: resolveStampIconId(
+      fallback?.iconId ?? fallback?.iconSlug,
+      DEFAULT_STAMP_ICON_ID,
+    ),
     bgColor: normalizeHexColor(fallback?.bgColor, DEFAULT_STAMP_DESIGN.bgColor),
     iconColor: normalizeHexColor(
       fallback?.iconColor,
@@ -174,7 +177,10 @@ export function normalizeStampDesign(raw, fallback = DEFAULT_STAMP_DESIGN) {
   }
 
   return {
-    iconId: resolveStampIconId(raw.iconId, safeFallback.iconId),
+    iconId: resolveStampIconId(
+      raw.iconId ?? raw.iconSlug,
+      safeFallback.iconId,
+    ),
     bgColor: normalizeHexColor(raw.bgColor, safeFallback.bgColor),
     iconColor: normalizeHexColor(raw.iconColor, safeFallback.iconColor),
     borderColor: normalizeHexColor(raw.borderColor, safeFallback.borderColor),
@@ -243,16 +249,21 @@ function readStoredReceipts(recipientKey, storage) {
 function normalizeReceipt(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const giverKey = getProfileUserKey(
-    raw.giverKey || raw.giverId || raw.giverUsername || raw.giverHandle,
+    raw.giverKey ||
+      raw.giverFriendId ||
+      raw.giverId ||
+      raw.giverUsername ||
+      raw.giverHandle,
   );
   const giverUsername =
     (typeof raw.giverUsername === "string" && raw.giverUsername.trim()) ||
     (typeof raw.giverHandle === "string" && raw.giverHandle.trim()) ||
     giverKey;
   const giverHandle = getProfileHandle(raw.giverHandle || giverUsername);
+  const rawDate = raw.givenAt || raw.createdAt;
   const givenAt =
-    typeof raw.givenAt === "string" && raw.givenAt.trim()
-      ? raw.givenAt
+    typeof rawDate === "string" && rawDate.trim()
+      ? rawDate
       : new Date(0).toISOString();
   const id =
     typeof raw.id === "string" && raw.id.trim()
@@ -265,7 +276,7 @@ function normalizeReceipt(raw) {
     giverUsername,
     giverHandle,
     givenAt,
-    fallbackDesign: normalizeStampDesign(raw.fallbackDesign || raw.design),
+    fallbackDesign: normalizeStampDesign(raw.fallbackDesign || raw.design || raw),
   };
 }
 

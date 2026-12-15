@@ -244,6 +244,35 @@ describe("stampStore received Stamps and dynamic re-rendering", () => {
     assert.equal(allReceived[1].giverKey, "floyd");
   });
 
+  it("normalizes flat mockProfiles seed stamps using iconSlug, giverFriendId, and createdAt", () => {
+    const storage = createMemoryStorage();
+    const mockSeed = [
+      {
+        id: "jane-stamp-1",
+        giverId: "EG41K92M3N7P1",
+        giverFriendId: "EG41K92M3N7P1",
+        giverUsername: "ennagraffles",
+        giverHandle: "ennagraffles",
+        iconSlug: "coffee",
+        bgColor: "#FDEAE9",
+        iconColor: "#B93842",
+        borderColor: "#B93842",
+        createdAt: "2026-10-25T19:00:00.000Z",
+      },
+    ];
+
+    const resolved = getReceivedStamps("JC82M24N7P9Q2", mockSeed, storage);
+    assert.equal(resolved.length, 1);
+    assert.equal(resolved[0].giverKey, "EG41K92M3N7P1");
+    assert.equal(resolved[0].givenAt, "2026-10-25T19:00:00.000Z");
+    assert.deepEqual(resolved[0].design, {
+      iconId: "coffee",
+      bgColor: "#FDEAE9",
+      iconColor: "#B93842",
+      borderColor: "#B93842",
+    });
+  });
+
   it("excludes self from demo seed stamps and survives corrupted/throwing storage", () => {
     const demoForJane = getDemoSeedStampsForMember({ id: "JC82M24N7P9Q2", username: "Jane Cooper" });
     assert.ok(demoForJane.length >= 6);

@@ -37,6 +37,9 @@ export default function ProfileStampsSection({
 
   const resolvedSeedStamps = useMemo(() => {
     if (Array.isArray(seedStamps)) return seedStamps;
+    if (Array.isArray(member?.receivedStamps) && member.receivedStamps.length > 0) {
+      return member.receivedStamps;
+    }
     return getDemoSeedStampsForMember(member);
   }, [member, seedStamps]);
 

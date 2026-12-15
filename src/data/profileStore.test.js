@@ -8,6 +8,7 @@ import {
   getDefaultProfileCustomization,
   getInstagramUrl,
   getProfileCustomization,
+  getProfileCustomizationWithDefaults,
   getProfileHandle,
   getProfileUserKey,
   normalizeHexColor,
@@ -182,6 +183,32 @@ describe("profileStore persistence and defaults", () => {
       {
         banner: DEFAULT_BANNER_URL,
         canvasColor: DEFAULT_CANVAS_COLOR,
+      },
+    );
+  });
+
+  it("respects member-specific banner and canvasColor defaults when no override is stored, while honoring saved overrides", () => {
+    const storage = createMemoryStorage();
+    const floyd = { friendId: "FM64R8T2V5W9", username: "Floyd Miles" };
+    const floydDefaults = {
+      banner: "/banners/coffee-in-the-park.png",
+      canvasColor: "#243b4a",
+    };
+
+    assert.deepEqual(
+      getProfileCustomizationWithDefaults(floyd, floydDefaults, storage),
+      {
+        banner: "/banners/coffee-in-the-park.png",
+        canvasColor: "#243B4A",
+      },
+    );
+
+    saveProfileCustomization(floyd, { canvasColor: "#112233" }, storage);
+    assert.deepEqual(
+      getProfileCustomizationWithDefaults(floyd, floydDefaults, storage),
+      {
+        banner: DEFAULT_BANNER_URL,
+        canvasColor: "#112233",
       },
     );
   });
