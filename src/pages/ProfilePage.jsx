@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import AppHeader from "../components/AppHeader";
+import ProfileEventHistoryCard from "../components/profile/ProfileEventHistoryCard";
 import ProfileIdentityCard from "../components/profile/ProfileIdentityCard";
 import { DEFAULT_BANNER_URL } from "../data/profilePresets";
 import {
@@ -126,21 +127,12 @@ export default function ProfilePage({
 
           {/* History of Events slot (Ticket 05) */}
           <div className="min-w-0">
-            <section
-              aria-label="History of Events"
-              className="rounded-3xl bg-[linear-gradient(135deg,#FCEAF2_0%,#FDF2EA_100%)] p-7 shadow-[0_10px_30px_rgba(0,0,0,0.10)] dark:border dark:border-[#242333] dark:bg-none dark:bg-[#111118] dark:shadow-[0_16px_36px_rgba(0,0,0,0.42)]"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-rubik text-[22px] font-bold text-[#18181B] sm:text-[24px] dark:text-[#F5F5F7]">
-                  History of Events
-                </h2>
-              </div>
-              <p className="mt-4 text-[14px] text-[#4B5563] dark:text-[#848699]">
-                {eventHistory.length > 0
-                  ? `${eventHistory.length} completed ${eventHistory.length === 1 ? "event" : "events"}`
-                  : "Completed events will appear here."}
-              </p>
-            </section>
+            <ProfileEventHistoryCard
+              events={activeMember?.eventHistory ?? (isOwnProfile ? eventHistory : [])}
+              isOwnProfile={isOwnProfile}
+              memberKey={memberKey}
+              username={activeMember?.username || activeMember?.name || ""}
+            />
           </div>
         </div>
       </div>
