@@ -550,7 +550,7 @@ export default function MyEventsPage({
         onTabChange={onTabChange}
         onToggleTheme={() => setIsDark((current) => !current)}
       />
-      <div className="mx-auto flex min-h-screen w-full max-w-[1180px] flex-col gap-4 px-5 pb-10 pt-[98px] max-[560px]:px-3">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1180px] flex-col gap-4 px-5 pb-10 pt-[98px] max-[640px]:pt-[148px] max-[560px]:px-3">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold">My Events</h1>

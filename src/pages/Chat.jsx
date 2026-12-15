@@ -218,7 +218,7 @@ export default function Chat({
       />
 
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-[24%] min-w-[220px] max-w-[340px] shrink-0 flex-col border-r border-gray-200 bg-white p-[17px_19px_20px] transition-colors dark:border-[#252C35] dark:bg-[#11161D] max-[760px]:w-[34%] max-[760px]:min-w-[185px] max-[760px]:px-[10px] max-[520px]:w-[112px] max-[520px]:min-w-[112px] max-[520px]:px-[7px] max-[520px]:py-[13px]">
+        <aside className="flex w-[24%] min-w-[220px] max-w-[340px] shrink-0 flex-col border-r border-gray-200 bg-white p-[17px_19px_20px] transition-colors dark:border-[#252C35] dark:bg-[#11161D] max-[760px]:w-[38%] max-[760px]:min-w-[168px] max-[760px]:px-2.5 max-[520px]:w-[46%] max-[520px]:min-w-[168px] max-[520px]:px-2.5 max-[520px]:py-3">
           <h1 className="mb-[15px] text-base font-semibold max-[520px]:mb-3 max-[520px]:pl-[3px] max-[520px]:text-sm">Chats</h1>
           <div className="mb-[15px] flex gap-[7px] max-[520px]:mb-3 max-[520px]:flex-col max-[520px]:gap-[5px]" role="tablist" aria-label="Chat type">
             <button
@@ -255,7 +255,7 @@ export default function Chat({
             <input
               id="conversation-search"
               type="search"
-              placeholder="Search by name or event"
+              placeholder="Search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="w-full min-w-0 bg-transparent text-[10px] text-[#262626] outline-none placeholder:text-gray-500 dark:text-white dark:placeholder:text-[#F1F1F4] max-[520px]:text-[9px]"
@@ -282,7 +282,7 @@ export default function Chat({
                   {conversation.initials}
                 </span>
                 <span className="grid min-w-0 gap-[3px] max-[520px]:w-full">
-                  <span className="overflow-hidden text-ellipsis text-[10px] font-medium whitespace-nowrap max-[520px]:text-[9px] max-[520px]:whitespace-normal">
+                  <span className="overflow-hidden text-ellipsis text-[10px] font-medium whitespace-nowrap max-[520px]:text-[9px]">
                     {conversation.title}
                   </span>
                   <span className="overflow-hidden text-ellipsis text-[9px] whitespace-nowrap text-gray-500 dark:text-[#AFB5C0] max-[520px]:text-[8px]">

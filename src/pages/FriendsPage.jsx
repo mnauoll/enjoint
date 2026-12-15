@@ -278,7 +278,7 @@ export default function FriendsPage({
         onToggleTheme={() => setIsDark((current) => !current)}
       />
 
-      <div className="mx-auto flex min-h-screen w-full max-w-[1180px] flex-col gap-3 px-5 pb-8 pt-[98px] max-[560px]:px-3">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1180px] flex-col gap-3 px-5 pb-8 pt-[98px] max-[640px]:pt-[148px] max-[560px]:px-3">
         <div className="mb-1">
           <h1 className="text-2xl font-bold">Friends</h1>
           <p className="mt-1 text-xs text-gray-500 dark:text-[#aeb5c0]">

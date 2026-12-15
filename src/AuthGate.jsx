@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, apiRequest } from "./api";
+import { addNotification } from "./notifications";
 import App from "./App";
 import LoginPage from "./pages/LoginPage";
 import Register from "./pages/Register";
@@ -50,7 +51,7 @@ function AuthGate() {
     };
   }, [initialToken, retryCount]);
 
-  const handleRegistered = (authResponse) => {
+  const startSession = (authResponse) => {
     window.sessionStorage.setItem(ACCESS_TOKEN_KEY, authResponse.access_token);
     setAccessToken(authResponse.access_token);
     setUser(authResponse.user);
@@ -58,7 +59,18 @@ function AuthGate() {
     setView("app");
   };
 
-  const handleLoggedIn = handleRegistered;
+  const handleRegistered = (authResponse) => {
+    addNotification(authResponse.user, {
+      kind: "account",
+      title: "Your account was created",
+      detail: authResponse.user?.username
+        ? `Welcome, ${authResponse.user.username}`
+        : "Welcome to Enjoint",
+    });
+    startSession(authResponse);
+  };
+
+  const handleLoggedIn = startSession;
 
   const handleSessionEnded = (message) => {
     window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);

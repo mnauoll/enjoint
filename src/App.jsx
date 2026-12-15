@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ActivityContext } from "./activityContext";
 import Chat from "./pages/Chat";
 import ExplorePage from "./pages/ExplorePage";
 import FriendsPage from "./pages/FriendsPage";
@@ -8,9 +9,11 @@ import {
   adaptMapEvent,
   getEventCapacity,
   getEventParticipantCount,
+  getEventSchedule,
   isEventVisibleToGender,
 } from "./components/events/eventUtils";
 import { apiRequest } from "./api";
+import { addNotification } from "./notifications";
 
 function upsertEvent(events, event) {
   return [...events.filter((currentEvent) => currentEvent.id !== event.id), event];
@@ -50,6 +53,9 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
       return true;
     }
   });
+  const themeReady = useRef(false);
+  const userRef = useRef(user);
+  userRef.current = user;
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
@@ -58,6 +64,15 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
     } catch (error) {
       console.error("Unable to save selected theme:", error);
     }
+    if (!themeReady.current) {
+      themeReady.current = true;
+      return;
+    }
+    addNotification(userRef.current, {
+      kind: "settings",
+      title: "You updated your settings",
+      detail: `Theme set to ${isDark ? "dark" : "light"}`,
+    });
   }, [isDark]);
 
   useEffect(() => {
@@ -162,6 +177,12 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
       ...currentGroups,
       created: upsertEvent(currentGroups.created, createdEvent),
     }));
+    addNotification(user, {
+      id: `event-created-${createdEvent.id}`,
+      kind: "event-created",
+      title: `You created ${createdEvent.title || "an event"}`,
+      detail: getEventSchedule(createdEvent),
+    });
     return createdEvent;
   };
 
@@ -259,6 +280,11 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
         ? currentGroups.history
         : upsertEvent(currentGroups.history, updatedEvent),
     }));
+    addNotification(user, {
+      kind: "event-updated",
+      title: `You updated ${updatedEvent.title || "an event"}`,
+      detail: getEventSchedule(updatedEvent),
+    });
     return updatedEvent;
   };
 
@@ -337,7 +363,13 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
   );
 
   return (
-    <>
+    <ActivityContext.Provider
+      value={{
+        accessToken,
+        joinedEvents: myEventGroups.joined,
+        createdEvents: myEventGroups.created,
+      }}
+    >
       {activeTab === "Friends" ? (
         <FriendsPage
           accessToken={accessToken}
@@ -400,12 +432,13 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
           onTabChange={setActiveTab}
           setIsDark={setIsDark}
           user={user}
+          onUserUpdated={onUserUpdated}
           eventsError={eventsError}
           eventsLoading={eventsLoading}
           onRetryEvents={handleRetryEvents}
         />
       )}
-    </>
+    </ActivityContext.Provider>
   );
 }
 

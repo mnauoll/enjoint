@@ -4,6 +4,7 @@ import {
   Copy,
   LockKeyhole,
   MapPin,
+  MapPinOff,
   Shield,
   SlidersHorizontal,
   UserRound,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import AppHeader from "../components/AppHeader";
 import { apiRequest } from "../api";
+import { addNotification } from "../notifications";
 
 const INTERESTS = [
   { id: "photography", label: "Photography" },
@@ -185,6 +187,7 @@ export default function SettingsPage({
   );
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isSavingPreferences, setIsSavingPreferences] = useState(false);
+  const [isUpdatingLocation, setIsUpdatingLocation] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState("");
@@ -302,6 +305,11 @@ export default function SettingsPage({
       onUserUpdated?.(updatedUser);
       onProfileSaved?.(profileToSave);
       setStatus("Profile changes saved to your account.");
+      addNotification(updatedUser, {
+        kind: "settings",
+        title: "You updated your profile",
+        detail: "Profile and interests",
+      });
     } catch (saveError) {
       setError(saveError.message);
     } finally {
@@ -335,6 +343,11 @@ export default function SettingsPage({
       setPreferences(saved);
       onUserUpdated?.(updatedUser);
       setStatus("Preferences saved to your account.");
+      addNotification(updatedUser, {
+        kind: "settings",
+        title: "You updated your settings",
+        detail: "Preferences and privacy",
+      });
     } catch (saveError) {
       setError(saveError.message);
     } finally {
@@ -432,6 +445,11 @@ export default function SettingsPage({
       );
       setEmail(updatedUser.email);
       onUserUpdated?.(updatedUser);
+      addNotification(updatedUser, {
+        kind: "settings",
+        title: "You updated your email",
+        detail: updatedUser.email || "",
+      });
       onSessionEnded?.(
         `Email updated to ${updatedUser.email}. Sign in again to continue.`,
       );
@@ -461,6 +479,11 @@ export default function SettingsPage({
           newPassword,
         }),
       });
+      addNotification(user, {
+        kind: "settings",
+        title: "You changed your password",
+        detail: "Account security",
+      });
       onSessionEnded?.("Password changed. Sign in with your new password.");
     } catch (saveError) {
       setError(saveError.message);
@@ -469,28 +492,83 @@ export default function SettingsPage({
     }
   };
 
-  const handleAllowLocation = () => {
+  const hasPreciseLocation = Boolean(
+    preferences.locationEnabled &&
+      !preferences.isManualLocation &&
+      preferences.coords?.lat != null &&
+      preferences.coords?.lng != null,
+  );
+
+  const persistLocation = async (nextLocation) => {
+    setIsUpdatingLocation(true);
+    setStatus("");
+    setError("");
+    try {
+      const updatedUser = await apiRequest("/users/me", {
+        method: "PATCH",
+        token: accessToken,
+        body: JSON.stringify(nextLocation),
+      });
+      const saved = getPreferencesFromUser(
+        updatedUser,
+        preferences.theme || (isDark ? "dark" : "light"),
+      );
+      setSavedPreferences(saved);
+      setPreferences(saved);
+      onUserUpdated?.(updatedUser);
+      setStatus(
+        saved.locationEnabled && !saved.isManualLocation
+          ? "Location allowed and saved to your account."
+          : "Location turned off. The map will ask again.",
+      );
+      addNotification(updatedUser, {
+        kind: "settings",
+        title: "You updated your location settings",
+        detail: saved.locationEnabled && !saved.isManualLocation
+          ? "Precise location allowed"
+          : "Precise location turned off",
+      });
+    } catch (saveError) {
+      setError(saveError.message);
+    } finally {
+      setIsUpdatingLocation(false);
+    }
+  };
+
+  const handleToggleLocation = () => {
+    if (isUpdatingLocation) return;
+
+    if (hasPreciseLocation) {
+      const city = preferences.city.trim();
+      persistLocation({
+        locationEnabled: Boolean(city),
+        isManualLocation: Boolean(city),
+        coords: null,
+      });
+      return;
+    }
+
     if (!navigator.geolocation) {
       setError("Geolocation is not supported by this browser.");
       return;
     }
+
+    setIsUpdatingLocation(true);
+    setError("");
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        setPreferences((current) => ({
-          ...current,
+        persistLocation({
           locationEnabled: true,
           isManualLocation: false,
           coords: {
             lat: position.coords.latitude,
             lng: position.coords.longitude,
           },
-        }));
-        setStatus("Location selected. Save preferences to update your account.");
-        setError("");
+        });
       },
-      (locationError) => {
-        console.warn("Unable to access location:", locationError.message);
-        setError("Location access is unavailable. Check your browser permissions.");
+      () => {
+        setIsUpdatingLocation(false);
+        setError("Location access was blocked. Allow it in the browser to turn this on.");
       },
       { timeout: 10000 },
     );
@@ -546,7 +624,7 @@ export default function SettingsPage({
         onTabChange={onTabChange}
         onToggleTheme={() => handleThemeChange(isDark ? "light" : "dark")}
       />
-      <div className="mx-auto flex min-h-screen w-full max-w-[1180px] flex-col gap-4 px-5 pb-10 pt-[98px] max-[560px]:px-3">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1180px] flex-col gap-4 px-5 pb-10 pt-[98px] max-[640px]:pt-[148px] max-[560px]:px-3">
         <header>
           <h1 className="text-2xl font-bold">Settings</h1>
           <p className={`mt-1 text-xs ${mutedText}`}>
@@ -720,12 +798,12 @@ export default function SettingsPage({
               </SettingsPanel>
             </div>
 
-            <SettingsPanel isDark={isDark} title="Your profile">
+            <SettingsPanel className="min-w-0 overflow-hidden" isDark={isDark} title="Your profile">
               <p className="mt-4 text-sm font-bold">{profile.username || "Your username"}</p>
               <p className={`mt-2 text-[10px] ${mutedText}`}>
                 {profile.age} · {profile.gender} · {preferences.city || "City not set"}
               </p>
-              <p className={`mt-4 border-t border-current/10 pt-3 text-[10px] leading-relaxed ${mutedText}`}>
+              <p className={`mt-4 min-w-0 border-t border-current/10 pt-3 text-[10px] leading-relaxed wrap-anywhere ${mutedText}`}>
                 {profile.description || "Add a short bio to tell people a little about yourself."}
               </p>
               <p className="mt-3 text-[9px] leading-relaxed text-[#e65a9c]">
@@ -873,22 +951,38 @@ export default function SettingsPage({
               <SettingsPanel isDark={isDark} title="Location and privacy">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold">Location access · Managed by browser</p>
-                    <p className={`mt-1 text-[9px] ${mutedText}`}>Allow access in browser settings to use your current location.</p>
+                    <p className="text-xs font-semibold">
+                      {hasPreciseLocation ? "Location access · Allowed" : "Location access · Off"}
+                    </p>
+                    <p className={`mt-1 text-[9px] ${mutedText}`}>
+                      {hasPreciseLocation
+                        ? "Your current location is saved. Disallow it to stop using precise location."
+                        : "Allow location to use your current position. The map will ask again until you allow it."}
+                    </p>
                   </div>
-                  <ActionButton onClick={handleAllowLocation}>
-                    <MapPin size={12} />
-                    {preferences.locationEnabled && !preferences.isManualLocation
-                      ? "Refresh location"
-                      : "Allow location"}
+                  <ActionButton disabled={isUpdatingLocation} onClick={handleToggleLocation}>
+                    {hasPreciseLocation ? <MapPinOff size={12} /> : <MapPin size={12} />}
+                    {isUpdatingLocation
+                      ? "Updating location..."
+                      : hasPreciseLocation
+                        ? "Disallow location"
+                        : "Allow location"}
                   </ActionButton>
                 </div>
                 <label className="mt-4 grid gap-1.5 text-[10px] font-medium">
                   Manual city
                   <input className={inputClass} onChange={(event) => updateManualCity(event.target.value)} value={preferences.city} />
                 </label>
-                <p className={`mt-2 text-[9px] ${mutedText}`}>Using your manual city while geolocation is unavailable.</p>
-                <p className={`mt-3 text-[9px] leading-relaxed ${mutedText}`}>Nearby recommendations are limited to your selected city. Your precise location is unavailable until you allow geolocation.</p>
+                <p className={`mt-2 text-[9px] ${mutedText}`}>
+                  {hasPreciseLocation
+                    ? "Nearby events use your current location."
+                    : "Using your manual city while precise location is off."}
+                </p>
+                <p className={`mt-3 text-[9px] leading-relaxed ${mutedText}`}>
+                  {hasPreciseLocation
+                    ? "Disallow location if you want the map to ask for access again."
+                    : "Nearby recommendations are limited to your selected city until you allow location."}
+                </p>
                 <div className="mt-4 flex items-center justify-between gap-4">
                   <div>
                     <p className="text-xs font-semibold">Show my location</p>
