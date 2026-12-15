@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import AppHeader from "../components/AppHeader";
 import ProfileIdentityCard from "../components/profile/ProfileIdentityCard";
+import ProfileWallCard from "../components/profile/ProfileWallCard";
 import { DEFAULT_BANNER_URL } from "../data/profilePresets";
 import {
   getProfileCustomization,
@@ -109,19 +110,12 @@ export default function ProfilePage({
 
           {/* Profile Wall slot (Ticket 06) */}
           <div className="min-w-0">
-            <section
-              aria-label="Profile wall"
-              className="rounded-3xl bg-white p-7 shadow-[0_10px_30px_rgba(0,0,0,0.10)] dark:border dark:border-[#242333] dark:bg-[#111118] dark:shadow-[0_16px_36px_rgba(0,0,0,0.42)]"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-rubik text-[22px] font-bold text-[#18181B] sm:text-[24px] dark:text-[#F5F5F7]">
-                  Profile wall
-                </h2>
-              </div>
-              <p className="mt-4 rounded-2xl border border-[#F5D0E6] bg-[#FFF7FB] px-5 py-6 text-[14px] text-[#4B5563] dark:border-[#2C2A3B] dark:bg-[#181722] dark:text-[#B4B4C2]">
-                A little corner for real connection. Posts on this wall will appear here.
-              </p>
-            </section>
+            <ProfileWallCard
+              currentUser={user}
+              isProfileOwner={isOwnProfile}
+              profileKey={memberKey}
+              seedPosts={activeMember?.wallPosts || []}
+            />
           </div>
 
           {/* History of Events slot (Ticket 05) */}
