@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   Copy,
@@ -13,13 +13,21 @@ import {
 } from "lucide-react";
 import AppHeader from "../components/AppHeader";
 import InterestIcon from "../components/InterestIcon";
+import BannerChooserModal from "../components/settings/BannerChooserModal";
+import CanvasColorPickerModal from "../components/settings/CanvasColorPickerModal";
+import ProfileAppearanceCard from "../components/settings/ProfileAppearanceCard";
+import ProfilePreviewCard from "../components/settings/ProfilePreviewCard";
 import { apiRequest } from "../api";
 import {
   INTERESTS,
   MIN_INTERESTS,
-  getInterestLabel,
   normalizeInterests,
 } from "../data/interests";
+import {
+  getProfileCustomization,
+  getProfileUserKey,
+  saveProfileCustomization,
+} from "../data/profileStore";
 import { addNotification } from "../notifications";
 
 function getProfileFromUser(user) {
@@ -78,14 +86,24 @@ function SettingsDialog({ title, children, isDark, onClose, labelledBy }) {
   );
 }
 
+function getAppearanceFromUser(user) {
+  const customization = getProfileCustomization(user);
+  return {
+    banner: customization.banner,
+    canvasColor: customization.canvasColor,
+  };
+}
+
 function SettingsPanel({ title, children, isDark, className = "" }) {
   return (
     <section
-      className={`rounded-2xl border p-4 sm:p-5 ${
-        isDark ? "border-[#29313b] bg-[#11161d]" : "border-gray-200 bg-white"
+      className={`rounded-3xl border p-5 sm:p-6 ${
+        isDark
+          ? "border-[#242333] bg-[#111118]"
+          : "border-[#ECEEF2] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.03)]"
       } ${className}`}
     >
-      <h2 className="text-sm font-bold">{title}</h2>
+      <h2 className="font-rubik text-[18px] font-bold sm:text-[20px]">{title}</h2>
       {children}
     </section>
   );
@@ -161,6 +179,22 @@ export default function SettingsPage({
   const [profilePhoto, setProfilePhoto] = useState(() =>
     user?.photo || "",
   );
+  const [savedAppearance, setSavedAppearance] = useState(() =>
+    getAppearanceFromUser(user),
+  );
+  const [appearance, setAppearance] = useState(savedAppearance);
+  const [isBannerChooserOpen, setIsBannerChooserOpen] = useState(false);
+  const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
+  const userKey = getProfileUserKey(user);
+  const previousUserKeyRef = useRef(userKey);
+
+  useEffect(() => {
+    if (previousUserKeyRef.current === userKey) return;
+    previousUserKeyRef.current = userKey;
+    const nextAppearance = getAppearanceFromUser(userKey);
+    setSavedAppearance(nextAppearance);
+    setAppearance(nextAppearance);
+  }, [userKey]);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isSavingPreferences, setIsSavingPreferences] = useState(false);
   const [isUpdatingLocation, setIsUpdatingLocation] = useState(false);
@@ -193,6 +227,18 @@ export default function SettingsPage({
     setProfile((current) => ({ ...current, [field]: value }));
     setStatus("");
     setError("");
+  };
+  const handleStageBanner = (bannerUrl) => {
+    setAppearance((current) => ({ ...current, banner: bannerUrl }));
+    setError("");
+    setStatus("Banner selected. Save changes to apply it to your profile.");
+  };
+  const handleStageCanvasColor = (canvasColor) => {
+    setAppearance((current) => ({ ...current, canvasColor }));
+    setError("");
+    setStatus(
+      "Profile canvas color selected. Save changes to apply it to your profile.",
+    );
   };
   const updatePreference = (field, value) => {
     setPreferences((current) => ({ ...current, [field]: value }));
@@ -275,9 +321,19 @@ export default function SettingsPage({
         }),
       });
       const profileToSave = getProfileFromUser(updatedUser);
+      const savedCustomization = saveProfileCustomization(updatedUser, {
+        banner: appearance.banner,
+        canvasColor: appearance.canvasColor,
+      });
+      const nextAppearance = {
+        banner: savedCustomization.banner,
+        canvasColor: savedCustomization.canvasColor,
+      };
       setSavedProfile(profileToSave);
       setProfile(profileToSave);
       setProfilePhoto(profileToSave.photo);
+      setSavedAppearance(nextAppearance);
+      setAppearance(nextAppearance);
       onUserUpdated?.(updatedUser);
       onProfileSaved?.(profileToSave);
       setStatus("Profile changes saved to your account.");
@@ -335,6 +391,7 @@ export default function SettingsPage({
     if (isProfile) {
       setProfile(savedProfile);
       setProfilePhoto(savedProfile.photo || "");
+      setAppearance(savedAppearance);
     }
     if (!isProfile && !isAccount) {
       setPreferences(savedPreferences);
@@ -591,7 +648,7 @@ export default function SettingsPage({
   ];
 
   return (
-    <main className="min-h-screen bg-[#f7f8fa] font-rubik text-[#262626] transition-colors dark:bg-[#0b0f14] dark:text-white">
+    <main className="min-h-screen bg-[#F7F7F9] font-rubik text-[#18181B] transition-colors dark:bg-[#0B0C12] dark:text-[#F5F5F7]">
       <AppHeader
         activeTab="Settings"
         user={user}
@@ -600,7 +657,7 @@ export default function SettingsPage({
         onTabChange={onTabChange}
         onToggleTheme={() => handleThemeChange(isDark ? "light" : "dark")}
       />
-      <div className="mx-auto flex min-h-screen w-full max-w-[1180px] flex-col gap-4 px-5 pb-10 pt-[98px] max-[640px]:pt-[148px] max-[560px]:px-3">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1304px] flex-col gap-5 px-5 pb-10 pt-[98px] max-[640px]:pt-[148px] max-[560px]:px-3">
         <header>
           <h1 className="text-2xl font-bold">Settings</h1>
           <p className={`mt-1 text-xs ${mutedText}`}>
@@ -638,8 +695,21 @@ export default function SettingsPage({
         </div>
 
         {isProfile && (
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(230px,.78fr)]">
-            <div className="grid gap-4">
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_350px]">
+            <div className="grid gap-5">
+              <ProfileAppearanceCard
+                bannerUrl={appearance.banner}
+                onBannerError={(message) => {
+                  setStatus("");
+                  setError(message);
+                }}
+                onOpenBannerChooser={() => {
+                  setError("");
+                  setIsBannerChooserOpen(true);
+                }}
+                onSelectBanner={handleStageBanner}
+              />
+
               <SettingsPanel isDark={isDark} title="Personal information">
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#ffd4b5] to-[#e87665] text-[#59362e]">
@@ -799,21 +869,17 @@ export default function SettingsPage({
               </SettingsPanel>
             </div>
 
-            <SettingsPanel className="min-w-0 overflow-hidden" isDark={isDark} title="Your profile">
-              <p className="mt-4 text-sm font-bold">{profile.username || "Your username"}</p>
-              <p className={`mt-2 text-[10px] ${mutedText}`}>
-                {profile.age} · {profile.gender} · {preferences.city || "City not set"}
-              </p>
-              <p className={`mt-4 min-w-0 border-t border-current/10 pt-3 text-[10px] leading-relaxed wrap-anywhere ${mutedText}`}>
-                {profile.description || "Add a short bio to tell people a little about yourself."}
-              </p>
-              <p className="mt-3 text-[9px] leading-relaxed text-[#e65a9c]">
-                {profile.interests
-                  .map((interest) => getInterestLabel(interest))
-                  .join(" · ")}
-              </p>
-              <p className={`mt-3 text-[9px] ${mutedText}`}>Changes appear on your profile after you save.</p>
-            </SettingsPanel>
+            <ProfilePreviewCard
+              avatarUrl={profilePhoto}
+              bannerUrl={appearance.banner}
+              bio={profile.description}
+              canvasColor={appearance.canvasColor}
+              onOpenColorPicker={() => {
+                setError("");
+                setIsColorPickerOpen(true);
+              }}
+              username={profile.username}
+            />
           </div>
         )}
 
@@ -1050,6 +1116,24 @@ export default function SettingsPage({
           )}
         </footer>
       </div>
+
+      {isBannerChooserOpen && (
+        <BannerChooserModal
+          currentBanner={appearance.banner}
+          onClose={() => setIsBannerChooserOpen(false)}
+          onSelectBanner={handleStageBanner}
+        />
+      )}
+
+      {isColorPickerOpen && (
+        <CanvasColorPickerModal
+          bannerUrl={appearance.banner}
+          initialColor={appearance.canvasColor}
+          onClose={() => setIsColorPickerOpen(false)}
+          onSelectColor={handleStageCanvasColor}
+          username={profile.username}
+        />
+      )}
 
       {dialog && (
         <SettingsDialog
