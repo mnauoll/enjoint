@@ -131,6 +131,35 @@ export function getProfileCustomization(userOrKey, storage) {
   }
 }
 
+export function getProfileCustomizationWithDefaults(
+  userOrKey,
+  defaults,
+  storage,
+) {
+  const fallback = normalizeCustomization(defaults);
+  const resolvedStorage = resolveStorage(storage);
+  if (!resolvedStorage) return fallback;
+
+  try {
+    const raw = resolvedStorage.getItem(storageKeyFor(userOrKey));
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return fallback;
+    }
+    return {
+      ...parsed,
+      banner:
+        typeof parsed.banner === "string" && parsed.banner.trim()
+          ? parsed.banner.trim()
+          : fallback.banner,
+      canvasColor: normalizeHexColor(parsed.canvasColor, fallback.canvasColor),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 export function saveProfileCustomization(userOrKey, patch, storage) {
   const userKey = getProfileUserKey(userOrKey);
   const current = getProfileCustomization(userKey, storage);

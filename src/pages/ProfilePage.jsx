@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import AppHeader from "../components/AppHeader";
 import ProfileEventHistoryCard from "../components/profile/ProfileEventHistoryCard";
 import ProfileIdentityCard from "../components/profile/ProfileIdentityCard";
+import { resolveMemberProfile } from "../data/mockProfiles";
 import { DEFAULT_BANNER_URL } from "../data/profilePresets";
 import {
-  getProfileCustomization,
+  getProfileCustomizationWithDefaults,
   getProfileUserKey,
   subscribeToProfileCustomization,
 } from "../data/profileStore";
@@ -12,17 +13,18 @@ import {
 export default function ProfilePage({
   eventHistory = [],
   isDark,
+  onOpenChat,
+  onOpenFriendChat,
   onOpenOwnProfile,
   onTabChange,
   profileTarget = null,
   setIsDark,
   user,
 }) {
-  const ownUserKey = getProfileUserKey(user);
-  const targetUserKey = profileTarget ? getProfileUserKey(profileTarget) : ownUserKey;
-  const isOwnProfile = !profileTarget || targetUserKey === ownUserKey;
-  const activeMember = isOwnProfile ? user : profileTarget;
+  const activeMember = resolveMemberProfile(profileTarget, user);
+  const isOwnProfile = activeMember.isOwnProfile;
   const memberKey = getProfileUserKey(activeMember);
+  const openFriendChat = onOpenFriendChat || onOpenChat;
 
   const [, setStoreRevision] = useState(0);
   const [failedBannerUrl, setFailedBannerUrl] = useState("");
@@ -33,13 +35,30 @@ export default function ProfilePage({
     });
   }, []);
 
-  const customization = getProfileCustomization(memberKey);
+  const customization = getProfileCustomizationWithDefaults(memberKey, {
+    banner: activeMember.banner,
+    canvasColor: activeMember.canvasColor,
+  });
 
   const bannerUrl =
     failedBannerUrl && failedBannerUrl === customization.banner
       ? DEFAULT_BANNER_URL
       : customization.banner;
   const canvasColor = customization.canvasColor;
+
+  const handleMessageMember = () => {
+    if (openFriendChat) {
+      openFriendChat({
+        id: activeMember.friendId || activeMember.id || memberKey,
+        friendId: activeMember.friendId || activeMember.id || memberKey,
+        name: activeMember.username,
+        username: activeMember.username,
+        photo: activeMember.photo,
+      });
+    } else {
+      onTabChange?.("Chat");
+    }
+  };
 
   return (
     <main
@@ -84,7 +103,19 @@ export default function ProfilePage({
           {/* Identity card */}
           <div className="min-w-0 lg:h-full">
             <ProfileIdentityCard
+              actions={
+                !isOwnProfile ? (
+                  <button
+                    className="inline-flex h-11 min-w-[136px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-r from-[#FF7FC0] to-[#FF813E] px-6 text-[14px] font-semibold text-[#1A1A1A] shadow-sm transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0]"
+                    onClick={handleMessageMember}
+                    type="button"
+                  >
+                    Message
+                  </button>
+                ) : null
+              }
               customization={customization}
+              isOnline={activeMember.isOnline}
               isOwnProfile={isOwnProfile}
               member={activeMember}
               onEditProfile={() => onTabChange?.("Settings")}

@@ -23,6 +23,7 @@ export default function ProfileIdentityCard({
   member,
   customization,
   isOwnProfile = true,
+  isOnline: isOnlineProp,
   onEditProfile,
   actions = null,
 }) {
@@ -35,7 +36,8 @@ export default function ProfileIdentityCard({
   const instagramUrl = getInstagramUrl(cleanInstagram);
   const city = typeof member?.city === "string" ? member.city.trim() : "";
   const showLocation = Boolean(member?.showLocation);
-  const isOnline = member?.isOnline !== false;
+  const isOnline =
+    isOnlineProp !== undefined ? Boolean(isOnlineProp) : member?.isOnline !== false;
   const interests = normalizeInterests(member?.interests);
 
   const showPublicCity = showLocation && Boolean(city);

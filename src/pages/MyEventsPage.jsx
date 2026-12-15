@@ -347,7 +347,7 @@ function ConfirmDialog({ event, isDark, action, error, isActing, onClose, onConf
   );
 }
 
-function EventDetailsDialog({ accessToken, event, isDark, onClose }) {
+function EventDetailsDialog({ accessToken, event, isDark, onClose, onOpenProfile }) {
   const mutedText = isDark ? "text-[#aeb5c0]" : "text-gray-500";
   return (
     <Dialog isDark={isDark} labelledBy="event-details-title" onClose={onClose} title="Event details">
@@ -361,20 +361,31 @@ function EventDetailsDialog({ accessToken, event, isDark, onClose }) {
       )}
       <EventParticipantsList
         accessToken={accessToken}
+        audience={event.womenOnly ? "Women only" : "All genders"}
         eventId={event.id}
+        host={event.host}
         isDark={isDark}
+        onOpenProfile={onOpenProfile}
         participantCount={getEventParticipantCount(event)}
       />
     </Dialog>
   );
 }
 
-function EventCard({ event, isDark, kind, onAction }) {
+function EventCard({ event, isDark, kind, onAction, onOpenProfile }) {
   const [showRatings, setShowRatings] = useState(false);
   const [ratings, setRatings] = useState({});
   const people = (event.participants || [event.host || "Event host"]).map(
-    (person) =>
-      typeof person === "string" ? person : person.username || "Event participant",
+    (person, index) =>
+      typeof person === "string"
+        ? { id: `${person}-${index}`, username: person, name: person, photo: null }
+        : {
+            id: person.friendId || person.id || `${person.username || "participant"}-${index}`,
+            friendId: person.friendId || null,
+            username: person.username || "Event participant",
+            name: person.username || "Event participant",
+            photo: person.photo || null,
+          },
   );
   const mutedText = isDark ? "text-[#aeb5c0]" : "text-gray-500";
   const cardClass = `rounded-2xl border p-3.5 sm:p-4 ${isDark ? "border-[#29313b] bg-[#11161d]" : "border-gray-200 bg-white"}`;
@@ -435,23 +446,45 @@ function EventCard({ event, isDark, kind, onAction }) {
           <p className="mt-1 text-xs">Rate participants from this completed event.</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {people.map((person) => (
-              <div className={`rounded-xl p-3 ${isDark ? "bg-[#1b222c]" : "bg-gray-100"}`} key={person}>
-                <div className="flex size-8 items-center justify-center rounded-full bg-[#3a2938] text-[10px] font-bold text-[#ff9acb]">
-                  {person.split(" ").map((part) => part[0]).join("").slice(0, 2)}
-                </div>
-                <p className="mt-2 text-xs font-semibold text-current">{person}</p>
-                <p className="mt-1 text-[10px]">Shared completed event · {ratings[person] ? `Rated ${ratings[person]}/5` : "Not rated yet"}</p>
-                <div aria-label={`Rate ${person}`} className="mt-2 flex gap-1" role="group">
+              <div className={`rounded-xl p-3 ${isDark ? "bg-[#1b222c]" : "bg-gray-100"}`} key={person.id}>
+                {onOpenProfile ? (
+                  <button
+                    aria-label={`Open ${person.name}'s profile`}
+                    className="group flex w-full cursor-pointer flex-col items-start text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7fc0]"
+                    onClick={() => onOpenProfile(person)}
+                    type="button"
+                  >
+                    <div className="flex size-8 items-center justify-center overflow-hidden rounded-full bg-[#3a2938] text-[10px] font-bold text-[#ff9acb]">
+                      {person.photo ? (
+                        <img alt="" className="size-full object-cover" src={person.photo} />
+                      ) : (
+                        person.name.split(" ").map((part) => part[0]).join("").slice(0, 2)
+                      )}
+                    </div>
+                    <p className="mt-2 text-xs font-semibold text-current transition-colors group-hover:text-[#ad316b] dark:group-hover:text-[#ff9acb]">
+                      {person.name}
+                    </p>
+                  </button>
+                ) : (
+                  <>
+                    <div className="flex size-8 items-center justify-center rounded-full bg-[#3a2938] text-[10px] font-bold text-[#ff9acb]">
+                      {person.name.split(" ").map((part) => part[0]).join("").slice(0, 2)}
+                    </div>
+                    <p className="mt-2 text-xs font-semibold text-current">{person.name}</p>
+                  </>
+                )}
+                <p className="mt-1 text-[10px]">Shared completed event · {ratings[person.id] ? `Rated ${ratings[person.id]}/5` : "Not rated yet"}</p>
+                <div aria-label={`Rate ${person.name}`} className="mt-2 flex gap-1" role="group">
                   {[1, 2, 3, 4, 5].map((rating) => (
                     <button
                       aria-label={`${rating} stars`}
-                      aria-pressed={ratings[person] === rating}
-                      className={ratings[person] >= rating ? "text-amber-400" : "text-current/35"}
+                      aria-pressed={ratings[person.id] === rating}
+                      className={ratings[person.id] >= rating ? "text-amber-400" : "text-current/35"}
                       key={rating}
-                      onClick={() => setRatings((current) => ({ ...current, [person]: rating }))}
+                      onClick={() => setRatings((current) => ({ ...current, [person.id]: rating }))}
                       type="button"
                     >
-                      <Star fill={ratings[person] >= rating ? "currentColor" : "none"} size={15} />
+                      <Star fill={ratings[person.id] >= rating ? "currentColor" : "none"} size={15} />
                     </button>
                   ))}
                 </div>
@@ -478,6 +511,7 @@ export default function MyEventsPage({
   onDeleteEvent,
   onLeaveEvent,
   onOpenChat,
+  onOpenProfile,
   user,
 }) {
   const [activeSection, setActiveSection] = useState("joined");
@@ -613,6 +647,7 @@ export default function MyEventsPage({
                 key={event.id}
                 kind={activeSection}
                 onAction={handleAction}
+                onOpenProfile={onOpenProfile}
               />
             ))
           ) : (
@@ -647,7 +682,16 @@ export default function MyEventsPage({
       </div>
 
       {selectedEvent && (
-        <EventDetailsDialog accessToken={accessToken} event={selectedEvent} isDark={isDark} onClose={() => setSelectedEvent(null)} />
+        <EventDetailsDialog
+          accessToken={accessToken}
+          event={selectedEvent}
+          isDark={isDark}
+          onClose={() => setSelectedEvent(null)}
+          onOpenProfile={(member) => {
+            setSelectedEvent(null);
+            onOpenProfile?.(member);
+          }}
+        />
       )}
       {dialog?.action === "edit" && (
         <EventEditDialog
