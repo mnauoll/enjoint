@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
+import { compressBannerFile } from "../../data/imageCompression";
 import { DEFAULT_BANNER_URL } from "../../data/profilePresets";
-import { compressBannerFile } from "../../utils/imageCompression";
 
 export default function ProfileAppearanceCard({
   bannerUrl,

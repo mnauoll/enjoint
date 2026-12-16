@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   MAX_BANNER_BYTES,
+  MAX_WALL_PHOTO_BYTES,
   computeResizedDimensions,
   validateBannerFile,
+  validateWallPhotoFile,
 } from "./imageCompression.js";
 
 describe("validateBannerFile", () => {
@@ -42,8 +44,44 @@ describe("validateBannerFile", () => {
   });
 });
 
+describe("validateWallPhotoFile", () => {
+  it("accepts JPG, PNG, WebP, and GIF images up to 10 MB", () => {
+    assert.deepEqual(
+      validateWallPhotoFile({ name: "walk.jpg", type: "image/jpeg", size: 1024 }),
+      { valid: true, error: "" },
+    );
+    assert.deepEqual(
+      validateWallPhotoFile({ name: "coffee.webp", type: "image/webp", size: MAX_WALL_PHOTO_BYTES }),
+      { valid: true, error: "" },
+    );
+    assert.deepEqual(
+      validateWallPhotoFile({ name: "party.gif", type: "image/gif", size: 2048 }),
+      { valid: true, error: "" },
+    );
+  });
+
+  it("rejects missing, non-image, SVG, and oversized wall photos", () => {
+    assert.equal(validateWallPhotoFile(null).valid, false);
+    assert.equal(
+      validateWallPhotoFile({ name: "vector.svg", type: "image/svg+xml", size: 512 }).valid,
+      false,
+    );
+    assert.equal(
+      validateWallPhotoFile({ name: "notes.txt", type: "text/plain", size: 128 }).valid,
+      false,
+    );
+    const oversized = validateWallPhotoFile({
+      name: "huge.jpg",
+      type: "image/jpeg",
+      size: MAX_WALL_PHOTO_BYTES + 1,
+    });
+    assert.equal(oversized.valid, false);
+    assert.match(oversized.error, /10 MB/i);
+  });
+});
+
 describe("computeResizedDimensions", () => {
-  it("scales wide and tall banners proportionally within max bounds", () => {
+  it("scales wide and tall images proportionally within max bounds", () => {
     assert.deepEqual(computeResizedDimensions(3200, 1000, 1280, 720), {
       width: 1280,
       height: 400,

@@ -6,6 +6,18 @@ import { getProfileHandle } from "./profileStore.js";
 
 const COFFEE_IN_THE_PARK_BANNER = "/banners/coffee-in-the-park.png";
 
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const SEED_BASE_TIME = Date.now();
+
+function hoursAgoIso(hours) {
+  return new Date(SEED_BASE_TIME - hours * HOUR_MS).toISOString();
+}
+
+function daysAgoIso(days) {
+  return new Date(SEED_BASE_TIME - days * DAY_MS).toISOString();
+}
+
 export const MOCK_PROFILES = [
   {
     id: "JC82M24N7P9Q2",
@@ -38,8 +50,7 @@ export const MOCK_PROFILES = [
         id: "jane-event-evening-walk",
         title: "Evening Walk Center",
         host: "Jane Cooper",
-        role: "Created by Jane",
-        relation: "Joined",
+        role: "Created",
         date: "2026-10-25",
         dateLabel: "October 25, 2026",
         shortDateLabel: "Oct 25, 2026",
@@ -48,14 +59,12 @@ export const MOCK_PROFILES = [
         photo: "/demo/event-evening-walk.png",
         image: "/demo/event-evening-walk.png",
         status: "completed",
-        positiveFeedback: "Good host ×4",
       },
       {
         id: "jane-event-coffee-conversations",
         title: "Coffee & conversations",
         host: "Jane Cooper",
-        role: "Created by Jane",
-        relation: "Joined",
+        role: "Created",
         date: "2026-10-10",
         dateLabel: "October 10, 2026",
         shortDateLabel: "Oct 10, 2026",
@@ -64,14 +73,12 @@ export const MOCK_PROFILES = [
         photo: "/demo/event-coffee-conversations.png",
         image: "/demo/event-coffee-conversations.png",
         status: "completed",
-        positiveFeedback: "Good host ×4",
       },
       {
         id: "jane-event-art-museum",
         title: "Visit art museum",
         host: "Jane Cooper",
-        role: "Created by Jane",
-        relation: "Joined",
+        role: "Created",
         date: "2026-09-16",
         dateLabel: "September 16, 2026",
         shortDateLabel: "Sep 16, 2026",
@@ -80,14 +87,12 @@ export const MOCK_PROFILES = [
         photo: "/demo/event-art-museum.png",
         image: "/demo/event-art-museum.png",
         status: "completed",
-        positiveFeedback: "Good host ×4",
       },
       {
         id: "jane-event-minecraft",
         title: "Let's play Minecraft",
         host: "Jane Cooper",
-        role: "Created by Jane",
-        relation: "Joined",
+        role: "Created",
         date: "2026-06-09",
         dateLabel: "June 9, 2026",
         shortDateLabel: "Jun 9, 2026",
@@ -96,7 +101,6 @@ export const MOCK_PROFILES = [
         photo: "/demo/event-minecraft.png",
         image: "/demo/event-minecraft.png",
         status: "completed",
-        positiveFeedback: "Good host ×4",
       },
     ],
     wallPosts: [
@@ -108,12 +112,16 @@ export const MOCK_PROFILES = [
         authorPhoto: null,
         text: "The photo walk was such a good idea. Count me in for the next one!",
         photo: "/demo/wall-squirrel.png",
-        createdAt: "2026-10-24T14:00:00.000Z",
-        timeAgo: "2 hours ago",
-        reactions: [
-          { emoji: "🔥", count: 4 },
-          { emoji: "🎉", count: 2 },
-        ],
+        createdAt: hoursAgoIso(2),
+        reactions: {
+          "🔥": [
+            "JC82M24N7P9Q2",
+            "MB89C12D4E6F7",
+            "EG41K92M3N7P1",
+            "RR93X7KL2MBN4",
+          ],
+          "🎉": ["JC82M24N7P9Q2", "FM72P84Q6R1S5"],
+        },
         replies: [],
       },
       {
@@ -124,9 +132,10 @@ export const MOCK_PROFILES = [
         authorPhoto: null,
         text: "Such a welcoming crew at the evening walk! Still thinking about that little coffee spot we found afterward.",
         photo: null,
-        createdAt: "2026-10-19T18:30:00.000Z",
-        timeAgo: "6 days ago",
-        reactions: [{ emoji: "🤘🏻", count: 1 }],
+        createdAt: daysAgoIso(6),
+        reactions: {
+          "🤘": ["JC82M24N7P9Q2"],
+        },
         replies: [],
       },
       {
@@ -137,15 +146,15 @@ export const MOCK_PROFILES = [
         authorPhoto: "/demo/jane-cooper-avatar.png",
         text: "A little corner for good conversations. Welcome!",
         photo: null,
-        createdAt: "2026-10-22T10:15:00.000Z",
-        timeAgo: "2 days ago",
-        reactions: [],
+        createdAt: daysAgoIso(2),
+        reactions: {},
         replies: [],
       },
     ],
     receivedStamps: [
       {
         id: "jane-stamp-1",
+        giverKey: "EG41K92M3N7P1",
         giverId: "EG41K92M3N7P1",
         giverFriendId: "EG41K92M3N7P1",
         giverUsername: "ennagraffles",
@@ -158,6 +167,7 @@ export const MOCK_PROFILES = [
       },
       {
         id: "jane-stamp-2",
+        giverKey: "FM72P84Q6R1S5",
         giverId: "FM72P84Q6R1S5",
         giverFriendId: "FM72P84Q6R1S5",
         giverUsername: "fillipmocap",
@@ -170,6 +180,7 @@ export const MOCK_PROFILES = [
       },
       {
         id: "jane-stamp-3",
+        giverKey: "MB58T31V9W4X2",
         giverId: "MB58T31V9W4X2",
         giverFriendId: "MB58T31V9W4X2",
         giverUsername: "michalbojchkin",
@@ -182,6 +193,7 @@ export const MOCK_PROFILES = [
       },
       {
         id: "jane-stamp-4",
+        giverKey: "FM64R8T2V5W9",
         giverId: "FM64R8T2V5W9",
         giverFriendId: "FM64R8T2V5W9",
         giverUsername: "Floyd Miles",
@@ -194,6 +206,7 @@ export const MOCK_PROFILES = [
       },
       {
         id: "jane-stamp-5",
+        giverKey: "RR93X7KL2MBN4",
         giverId: "RR93X7KL2MBN4",
         giverFriendId: "RR93X7KL2MBN4",
         giverUsername: "Ronald Richards",
@@ -206,6 +219,7 @@ export const MOCK_PROFILES = [
       },
       {
         id: "jane-stamp-6",
+        giverKey: "MB89C12D4E6F7",
         giverId: "MB89C12D4E6F7",
         giverFriendId: "MB89C12D4E6F7",
         giverUsername: "Michael Busch",
@@ -243,7 +257,6 @@ export const MOCK_PROFILES = [
         title: "Evening Walk Center",
         host: "Jane Cooper",
         role: "Joined",
-        relation: "Joined",
         date: "2026-10-25",
         dateLabel: "October 25, 2026",
         shortDateLabel: "Oct 25, 2026",
@@ -252,14 +265,12 @@ export const MOCK_PROFILES = [
         photo: "/demo/event-evening-walk.png",
         image: "/demo/event-evening-walk.png",
         status: "completed",
-        positiveFeedback: "Great energy ×3",
       },
       {
         id: "floyd-event-2",
         title: "Coffee & conversations",
         host: "Floyd Miles",
-        role: "Created by Floyd",
-        relation: "Hosted",
+        role: "Created",
         date: "2026-10-10",
         dateLabel: "October 10, 2026",
         shortDateLabel: "Oct 10, 2026",
@@ -268,7 +279,6 @@ export const MOCK_PROFILES = [
         photo: "/demo/event-coffee-conversations.png",
         image: "/demo/event-coffee-conversations.png",
         status: "completed",
-        positiveFeedback: "Good host ×2",
       },
     ],
     wallPosts: [
@@ -280,15 +290,17 @@ export const MOCK_PROFILES = [
         authorPhoto: "/demo/jane-cooper-avatar.png",
         text: "Thanks for leading the lakeside loop! My legs still remember those stairs.",
         photo: null,
-        createdAt: "2026-10-20T09:15:00.000Z",
-        timeAgo: "4 days ago",
-        reactions: [{ emoji: "🔥", count: 2 }],
+        createdAt: daysAgoIso(4),
+        reactions: {
+          "🔥": ["FM64R8T2V5W9", "RR93X7KL2MBN4"],
+        },
         replies: [],
       },
     ],
     receivedStamps: [
       {
         id: "floyd-stamp-1",
+        giverKey: "JC82M24N7P9Q2",
         giverId: "JC82M24N7P9Q2",
         giverFriendId: "JC82M24N7P9Q2",
         giverUsername: "Jane Cooper",
@@ -301,6 +313,7 @@ export const MOCK_PROFILES = [
       },
       {
         id: "floyd-stamp-2",
+        giverKey: "RR93X7KL2MBN4",
         giverId: "RR93X7KL2MBN4",
         giverFriendId: "RR93X7KL2MBN4",
         giverUsername: "Ronald Richards",
@@ -338,7 +351,6 @@ export const MOCK_PROFILES = [
         title: "Visit art museum",
         host: "Jane Cooper",
         role: "Joined",
-        relation: "Joined",
         date: "2026-09-16",
         dateLabel: "September 16, 2026",
         shortDateLabel: "Sep 16, 2026",
@@ -347,14 +359,12 @@ export const MOCK_PROFILES = [
         photo: "/demo/event-art-museum.png",
         image: "/demo/event-art-museum.png",
         status: "completed",
-        positiveFeedback: "Great company ×2",
       },
       {
         id: "ronald-event-2",
         title: "Let's play Minecraft",
         host: "Ronald Richards",
-        role: "Created by Ronald",
-        relation: "Hosted",
+        role: "Created",
         date: "2026-06-09",
         dateLabel: "June 9, 2026",
         shortDateLabel: "Jun 9, 2026",
@@ -363,7 +373,6 @@ export const MOCK_PROFILES = [
         photo: "/demo/event-minecraft.png",
         image: "/demo/event-minecraft.png",
         status: "completed",
-        positiveFeedback: "Good host ×3",
       },
     ],
     wallPosts: [
@@ -375,15 +384,17 @@ export const MOCK_PROFILES = [
         authorPhoto: null,
         text: "Still owe you a rematch on Catan next weekend!",
         photo: null,
-        createdAt: "2026-10-15T20:10:00.000Z",
-        timeAgo: "1 week ago",
-        reactions: [{ emoji: "🎉", count: 1 }],
+        createdAt: daysAgoIso(7),
+        reactions: {
+          "🎉": ["RR93X7KL2MBN4"],
+        },
         replies: [],
       },
     ],
     receivedStamps: [
       {
         id: "ronald-stamp-1",
+        giverKey: "JC82M24N7P9Q2",
         giverId: "JC82M24N7P9Q2",
         giverFriendId: "JC82M24N7P9Q2",
         giverUsername: "Jane Cooper",
@@ -421,7 +432,6 @@ export const MOCK_PROFILES = [
         title: "Coffee & conversations",
         host: "Jane Cooper",
         role: "Joined",
-        relation: "Joined",
         date: "2026-10-10",
         dateLabel: "October 10, 2026",
         shortDateLabel: "Oct 10, 2026",
@@ -430,13 +440,13 @@ export const MOCK_PROFILES = [
         photo: "/demo/event-coffee-conversations.png",
         image: "/demo/event-coffee-conversations.png",
         status: "completed",
-        positiveFeedback: "Great company ×2",
       },
     ],
     wallPosts: [],
     receivedStamps: [
       {
         id: "enna-stamp-1",
+        giverKey: "JC82M24N7P9Q2",
         giverId: "JC82M24N7P9Q2",
         giverFriendId: "JC82M24N7P9Q2",
         giverUsername: "Jane Cooper",
@@ -474,7 +484,6 @@ export const MOCK_PROFILES = [
         title: "Evening Walk Center",
         host: "Jane Cooper",
         role: "Joined",
-        relation: "Joined",
         date: "2026-10-25",
         dateLabel: "October 25, 2026",
         shortDateLabel: "Oct 25, 2026",
@@ -483,7 +492,6 @@ export const MOCK_PROFILES = [
         photo: "/demo/event-evening-walk.png",
         image: "/demo/event-evening-walk.png",
         status: "completed",
-        positiveFeedback: "Great company ×2",
       },
     ],
     wallPosts: [],
@@ -514,7 +522,6 @@ export const MOCK_PROFILES = [
         title: "Visit art museum",
         host: "Jane Cooper",
         role: "Joined",
-        relation: "Joined",
         date: "2026-09-16",
         dateLabel: "September 16, 2026",
         shortDateLabel: "Sep 16, 2026",
@@ -523,7 +530,6 @@ export const MOCK_PROFILES = [
         photo: "/demo/event-art-museum.png",
         image: "/demo/event-art-museum.png",
         status: "completed",
-        positiveFeedback: "Good vibes ×2",
       },
     ],
     wallPosts: [],
@@ -554,7 +560,6 @@ export const MOCK_PROFILES = [
         title: "Evening Walk Center",
         host: "Jane Cooper",
         role: "Joined",
-        relation: "Joined",
         date: "2026-10-25",
         dateLabel: "October 25, 2026",
         shortDateLabel: "Oct 25, 2026",
@@ -563,7 +568,6 @@ export const MOCK_PROFILES = [
         photo: "/demo/event-evening-walk.png",
         image: "/demo/event-evening-walk.png",
         status: "completed",
-        positiveFeedback: "Great photographer ×3",
       },
     ],
     wallPosts: [],
@@ -663,6 +667,21 @@ function matchesCandidate(memberRef, candidate) {
   return false;
 }
 
+function cloneReactions(reactions) {
+  if (Array.isArray(reactions)) {
+    return reactions.map((reaction) => ({ ...reaction }));
+  }
+  if (!reactions || typeof reactions !== "object") {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(reactions).map(([emoji, actors]) => [
+      emoji,
+      Array.isArray(actors) ? [...actors] : actors,
+    ]),
+  );
+}
+
 function cloneMockProfile(profile, memberRef) {
   const refPhoto =
     memberRef && typeof memberRef === "object" ? memberRef.photo : null;
@@ -673,7 +692,7 @@ function cloneMockProfile(profile, memberRef) {
     eventHistory: (profile.eventHistory || []).map((event) => ({ ...event })),
     wallPosts: (profile.wallPosts || []).map((post) => ({
       ...post,
-      reactions: (post.reactions || []).map((reaction) => ({ ...reaction })),
+      reactions: cloneReactions(post.reactions),
       replies: (post.replies || []).map((reply) => ({ ...reply })),
     })),
     receivedStamps: (profile.receivedStamps || []).map((stamp) => ({ ...stamp })),
@@ -688,8 +707,8 @@ function buildOwnProfile(currentUser) {
   const username = cleanText(user.username || user.name) || "Enjoint member";
   return {
     ...user,
-    id: user.id ?? user.friendId ?? "me",
-    friendId: cleanId(user.friendId) || cleanId(user.id) || "",
+    id: user.id ?? undefined,
+    friendId: cleanId(user.friendId) || undefined,
     username,
     photo: user.photo || null,
     banner: cleanText(user.banner) || DEFAULT_BANNER_URL,

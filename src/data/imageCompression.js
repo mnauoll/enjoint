@@ -4,8 +4,26 @@ export const DEFAULT_MAX_BANNER_HEIGHT = 720;
 export const DEFAULT_BANNER_QUALITY = 0.82;
 export const MAX_BANNER_DATA_URL_LENGTH = 450_000;
 
-const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/jpg", "image/png"]);
-const ALLOWED_EXTENSION_PATTERN = /\.(jpe?g|png)$/i;
+export const MAX_WALL_PHOTO_BYTES = 10 * 1024 * 1024;
+export const DEFAULT_MAX_WALL_PHOTO_DIMENSION = 720;
+export const DEFAULT_WALL_PHOTO_QUALITY = 0.8;
+export const MAX_WALL_PHOTO_DATA_URL_LENGTH = 250_000;
+
+const ALLOWED_BANNER_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+]);
+const ALLOWED_BANNER_EXTENSION_PATTERN = /\.(jpe?g|png)$/i;
+
+const ALLOWED_WALL_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+const ALLOWED_WALL_EXTENSION_PATTERN = /\.(jpe?g|png|webp|gif)$/i;
 
 export function validateBannerFile(file) {
   if (!file) {
@@ -14,8 +32,8 @@ export function validateBannerFile(file) {
   const type = typeof file.type === "string" ? file.type.toLowerCase() : "";
   const name = typeof file.name === "string" ? file.name : "";
   const isAllowedType =
-    ALLOWED_MIME_TYPES.has(type) ||
-    (!type && ALLOWED_EXTENSION_PATTERN.test(name));
+    ALLOWED_BANNER_MIME_TYPES.has(type) ||
+    (!type && ALLOWED_BANNER_EXTENSION_PATTERN.test(name));
 
   if (!isAllowedType) {
     return {
@@ -27,6 +45,31 @@ export function validateBannerFile(file) {
     return {
       valid: false,
       error: "Banner images must be 15 MB or smaller.",
+    };
+  }
+  return { valid: true, error: "" };
+}
+
+export function validateWallPhotoFile(file) {
+  if (!file) {
+    return { valid: false, error: "Please choose a valid image file." };
+  }
+  const type = typeof file.type === "string" ? file.type.toLowerCase() : "";
+  const name = typeof file.name === "string" ? file.name : "";
+  const isAllowedType =
+    ALLOWED_WALL_MIME_TYPES.has(type) ||
+    (!type && ALLOWED_WALL_EXTENSION_PATTERN.test(name));
+
+  if (!isAllowedType) {
+    return {
+      valid: false,
+      error: "Please choose a JPG, PNG, WebP, or GIF image.",
+    };
+  }
+  if (typeof file.size === "number" && file.size > MAX_WALL_PHOTO_BYTES) {
+    return {
+      valid: false,
+      error: "Wall photos must be 10 MB or smaller.",
     };
   }
   return { valid: true, error: "" };
@@ -90,17 +133,10 @@ function encodeCanvas(canvas, quality) {
   return jpeg;
 }
 
-export async function compressBannerFile(file, options = {}) {
-  const validation = validateBannerFile(file);
-  if (!validation.valid) {
-    throw new Error(validation.error);
-  }
-
-  const maxWidth = options.maxWidth ?? DEFAULT_MAX_BANNER_WIDTH;
-  const maxHeight = options.maxHeight ?? DEFAULT_MAX_BANNER_HEIGHT;
-  const initialQuality = options.quality ?? DEFAULT_BANNER_QUALITY;
-  const maxChars = options.maxDataUrlLength ?? MAX_BANNER_DATA_URL_LENGTH;
-
+async function compressImageFile(
+  file,
+  { maxWidth, maxHeight, initialQuality, maxChars, minWidth, minHeight },
+) {
   const img = await loadImageFromFile(file);
   const naturalWidth = img.naturalWidth || img.width;
   const naturalHeight = img.naturalHeight || img.height;
@@ -139,10 +175,43 @@ export async function compressBannerFile(file, options = {}) {
       0.5,
       Math.sqrt(maxChars / dataUrl.length) * 0.9,
     );
-    width = Math.max(320, Math.round(width * shrinkFactor));
-    height = Math.max(120, Math.round(height * shrinkFactor));
+    width = Math.max(minWidth, Math.round(width * shrinkFactor));
+    height = Math.max(minHeight, Math.round(height * shrinkFactor));
     dataUrl = drawAndEncode(width, height, quality);
   }
 
   return dataUrl;
+}
+
+export async function compressBannerFile(file, options = {}) {
+  const validation = validateBannerFile(file);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+
+  return compressImageFile(file, {
+    maxWidth: options.maxWidth ?? DEFAULT_MAX_BANNER_WIDTH,
+    maxHeight: options.maxHeight ?? DEFAULT_MAX_BANNER_HEIGHT,
+    initialQuality: options.quality ?? DEFAULT_BANNER_QUALITY,
+    maxChars: options.maxDataUrlLength ?? MAX_BANNER_DATA_URL_LENGTH,
+    minWidth: 320,
+    minHeight: 120,
+  });
+}
+
+export async function compressWallPhotoFile(file, options = {}) {
+  const validation = validateWallPhotoFile(file);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+
+  const maxDim = options.maxDimension ?? DEFAULT_MAX_WALL_PHOTO_DIMENSION;
+  return compressImageFile(file, {
+    maxWidth: options.maxWidth ?? maxDim,
+    maxHeight: options.maxHeight ?? maxDim,
+    initialQuality: options.quality ?? DEFAULT_WALL_PHOTO_QUALITY,
+    maxChars: options.maxDataUrlLength ?? MAX_WALL_PHOTO_DATA_URL_LENGTH,
+    minWidth: 240,
+    minHeight: 240,
+  });
 }

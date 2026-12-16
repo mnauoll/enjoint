@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { UserRound } from "lucide-react";
+import { getContrastTextColor, normalizeHex } from "../../data/colorUtils";
 import {
   DEFAULT_BANNER_URL,
   DEFAULT_CANVAS_COLOR,
 } from "../../data/profilePresets";
-import { getContrastTextColor, normalizeHex } from "../../utils/colorUtils";
 
 export default function ProfilePreviewCard({
   avatarUrl,

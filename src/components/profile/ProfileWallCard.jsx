@@ -8,6 +8,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { compressWallPhotoFile } from "../../data/imageCompression";
 import { getProfileUserKey } from "../../data/profileStore";
 import {
   WALL_REACTION_EMOJIS,
@@ -31,9 +32,6 @@ const COMPOSER_EMOJIS = [
   "😊",
 ];
 
-const MAX_PHOTO_DIMENSION = 720;
-const PHOTO_QUALITY = 0.8;
-
 function getInitials(name) {
   return (
     (name || "")
@@ -45,66 +43,6 @@ function getInitials(name) {
       .join("")
       .toUpperCase() || "?"
   );
-}
-
-function compressWallPhoto(file) {
-  return new Promise((resolve, reject) => {
-    if (!file || !file.type || !file.type.startsWith("image/")) {
-      reject(new Error("Please choose a valid image file."));
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read the selected image."));
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === "string" ? reader.result : "";
-      if (!dataUrl) {
-        reject(new Error("Could not load the selected image."));
-        return;
-      }
-
-      const image = new window.Image();
-      image.onerror = () => reject(new Error("Unsupported image format."));
-      image.onload = () => {
-        try {
-          const { naturalWidth: width, naturalHeight: height } = image;
-          if (!width || !height) {
-            resolve(dataUrl);
-            return;
-          }
-
-          const longestSide = Math.max(width, height);
-          const scale =
-            longestSide > MAX_PHOTO_DIMENSION
-              ? MAX_PHOTO_DIMENSION / longestSide
-              : 1;
-          const targetWidth = Math.max(1, Math.round(width * scale));
-          const targetHeight = Math.max(1, Math.round(height * scale));
-
-          const canvas = document.createElement("canvas");
-          canvas.width = targetWidth;
-          canvas.height = targetHeight;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) {
-            resolve(dataUrl);
-            return;
-          }
-
-          ctx.drawImage(image, 0, 0, targetWidth, targetHeight);
-          const webpUrl = canvas.toDataURL("image/webp", PHOTO_QUALITY);
-          if (webpUrl.startsWith("data:image/webp")) {
-            resolve(webpUrl);
-            return;
-          }
-          resolve(canvas.toDataURL("image/jpeg", PHOTO_QUALITY));
-        } catch {
-          reject(new Error("Could not process the selected image."));
-        }
-      };
-      image.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
-  });
 }
 
 function MemberAvatar({ avatar, name, sizeClass = "size-7", textClass = "text-[11px]" }) {
@@ -212,7 +150,7 @@ function ProfileWallCardInner({
     setComposerError("");
     setIsCompressingPhoto(true);
     try {
-      const compressed = await compressWallPhoto(file);
+      const compressed = await compressWallPhotoFile(file);
       setDraftPhoto(compressed);
     } catch (error) {
       setComposerError(
@@ -249,7 +187,7 @@ function ProfileWallCardInner({
     event?.preventDefault();
     if (!canSubmitPost || isCompressingPhoto) return;
 
-    addWallPost(
+    const result = addWallPost(
       profileKey,
       {
         authorKey: actorKey,
@@ -260,6 +198,13 @@ function ProfileWallCardInner({
       },
       { seedPosts },
     );
+    if (!result.ok) {
+      if (result.error) {
+        setComposerError(result.error);
+      }
+      return;
+    }
+
     setStoreRevision((revision) => revision + 1);
     setDraftText("");
     setDraftPhoto("");
@@ -276,18 +221,15 @@ function ProfileWallCardInner({
   const handleToggleReply = (postId) => {
     setReactionPickerPostId(null);
     setMenuPostId(null);
-    setReplyingToPostId((current) => {
-      const next = current === postId ? null : postId;
-      setReplyText("");
-      return next;
-    });
+    setReplyingToPostId((current) => (current === postId ? null : postId));
+    setReplyText("");
   };
 
   const handleSubmitReply = (event, postId) => {
     event.preventDefault();
     if (!replyText.trim()) return;
 
-    addWallReply(
+    const result = addWallReply(
       profileKey,
       postId,
       {
@@ -298,23 +240,42 @@ function ProfileWallCardInner({
       },
       { seedPosts },
     );
+    if (!result.ok) {
+      if (result.error) {
+        setComposerError(result.error);
+      }
+      return;
+    }
+    setComposerError("");
     setStoreRevision((revision) => revision + 1);
     setReplyText("");
     setReplyingToPostId(null);
   };
 
   const handleToggleReaction = (postId, emoji) => {
-    toggleWallReaction(profileKey, postId, emoji, actorKey, { seedPosts });
+    const result = toggleWallReaction(profileKey, postId, emoji, actorKey, {
+      seedPosts,
+    });
+    if (!result.ok && result.error) {
+      setComposerError(result.error);
+    } else if (result.ok) {
+      setComposerError("");
+    }
     setStoreRevision((revision) => revision + 1);
     setReactionPickerPostId(null);
   };
 
   const handleDeletePost = (postId) => {
-    deleteWallPost(profileKey, postId, {
+    const result = deleteWallPost(profileKey, postId, {
       actorKey,
       isProfileOwner,
       seedPosts,
     });
+    if (!result.ok && result.error) {
+      setComposerError(result.error);
+      return;
+    }
+    setComposerError("");
     setStoreRevision((revision) => revision + 1);
     setMenuPostId(null);
     if (replyingToPostId === postId) {
@@ -324,11 +285,16 @@ function ProfileWallCardInner({
   };
 
   const handleDeleteReply = (postId, replyId) => {
-    deleteWallReply(profileKey, postId, replyId, {
+    const result = deleteWallReply(profileKey, postId, replyId, {
       actorKey,
       isProfileOwner,
       seedPosts,
     });
+    if (!result.ok && result.error) {
+      setComposerError(result.error);
+      return;
+    }
+    setComposerError("");
     setStoreRevision((revision) => revision + 1);
   };
 
@@ -388,6 +354,7 @@ function ProfileWallCardInner({
                 ? "text-[#DC2626] dark:text-[#F87171]"
                 : "text-[#777777] dark:text-[#848699]"
             }`}
+            role={composerError ? "alert" : "status"}
           >
             {composerError || "Compressing photo..."}
           </p>

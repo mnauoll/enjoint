@@ -378,13 +378,20 @@ function EventCard({ event, isDark, kind, onAction, onOpenProfile }) {
   const people = (event.participants || [event.host || "Event host"]).map(
     (person, index) =>
       typeof person === "string"
-        ? { id: `${person}-${index}`, username: person, name: person, photo: null }
+        ? {
+            id: `${person}-${index}`,
+            username: person,
+            name: person,
+            photo: null,
+            isPlaceholder: person === "Event host",
+          }
         : {
             id: person.friendId || person.id || `${person.username || "participant"}-${index}`,
             friendId: person.friendId || null,
             username: person.username || "Event participant",
             name: person.username || "Event participant",
             photo: person.photo || null,
+            isPlaceholder: !person.username || person.username === "Event host",
           },
   );
   const mutedText = isDark ? "text-[#aeb5c0]" : "text-gray-500";
@@ -447,7 +454,7 @@ function EventCard({ event, isDark, kind, onAction, onOpenProfile }) {
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {people.map((person) => (
               <div className={`rounded-xl p-3 ${isDark ? "bg-[#1b222c]" : "bg-gray-100"}`} key={person.id}>
-                {onOpenProfile ? (
+                {onOpenProfile && !person.isPlaceholder ? (
                   <button
                     aria-label={`Open ${person.name}'s profile`}
                     className="group flex w-full cursor-pointer flex-col items-start text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7fc0]"

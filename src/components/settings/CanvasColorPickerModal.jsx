@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import {
-  DEFAULT_BANNER_URL,
-  DEFAULT_CANVAS_COLOR,
-} from "../../data/profilePresets";
 import {
   clamp,
   getContrastTextColor,
@@ -12,7 +9,11 @@ import {
   normalizeHex,
   pointerToHue,
   pointerToSv,
-} from "../../utils/colorUtils";
+} from "../../data/colorUtils";
+import {
+  DEFAULT_BANNER_URL,
+  DEFAULT_CANVAS_COLOR,
+} from "../../data/profilePresets";
 
 export default function CanvasColorPickerModal({
   bannerUrl,
@@ -43,19 +44,20 @@ export default function CanvasColorPickerModal({
         onClose();
       }
     };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [onClose]);
 
   const updateSvFromPointer = (clientX, clientY) => {
     const pad = svPadRef.current;
     if (!pad) return;
     const { s, v } = pointerToSv(clientX, clientY, pad.getBoundingClientRect());
-    setHsv((current) => {
-      const next = { ...current, s, v };
-      setHexDraft(hsvToHex(next.h, next.s, next.v));
-      return next;
-    });
+    setHsv((current) => ({ ...current, s, v }));
     setIsEditingHex(false);
   };
 
@@ -63,11 +65,7 @@ export default function CanvasColorPickerModal({
     const bar = hueBarRef.current;
     if (!bar) return;
     const h = pointerToHue(clientX, bar.getBoundingClientRect());
-    setHsv((current) => {
-      const next = { ...current, h };
-      setHexDraft(hsvToHex(next.h, next.s, next.v));
-      return next;
-    });
+    setHsv((current) => ({ ...current, h }));
     setIsEditingHex(false);
   };
 
@@ -113,15 +111,11 @@ export default function CanvasColorPickerModal({
     else return;
 
     event.preventDefault();
-    setHsv((current) => {
-      const next = {
-        ...current,
-        s: clamp(current.s + deltaS, 0, 1),
-        v: clamp(current.v + deltaV, 0, 1),
-      };
-      setHexDraft(hsvToHex(next.h, next.s, next.v));
-      return next;
-    });
+    setHsv((current) => ({
+      ...current,
+      s: clamp(current.s + deltaS, 0, 1),
+      v: clamp(current.v + deltaV, 0, 1),
+    }));
     setIsEditingHex(false);
   };
 
@@ -134,11 +128,7 @@ export default function CanvasColorPickerModal({
     else return;
 
     event.preventDefault();
-    setHsv((current) => {
-      const next = { ...current, h: clamp(current.h + deltaH, 0, 360) };
-      setHexDraft(hsvToHex(next.h, next.s, next.v));
-      return next;
-    });
+    setHsv((current) => ({ ...current, h: clamp(current.h + deltaH, 0, 360) }));
     setIsEditingHex(false);
   };
 
@@ -156,11 +146,13 @@ export default function CanvasColorPickerModal({
     setHexDraft(draftHex);
   };
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
       aria-labelledby="canvas-color-picker-title"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F0F14]/55 p-4 backdrop-blur-[2px] dark:bg-black/72"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0F0F14]/55 p-4 backdrop-blur-[2px] dark:bg-black/72"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -339,6 +331,7 @@ export default function CanvasColorPickerModal({
           </button>
         </footer>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

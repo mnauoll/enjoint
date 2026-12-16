@@ -5,6 +5,8 @@ import {
   DEFAULT_BANNER_URL,
   DEFAULT_CANVAS_COLOR,
 } from "./profilePresets.js";
+import { getProfileUserKey } from "./profileStore.js";
+import { formatRelativeTime, getWallPosts } from "./profileWallStore.js";
 import {
   MOCK_PROFILES,
   resolveMemberProfile,
@@ -57,11 +59,43 @@ describe("MOCK_PROFILES pre-seeded demo data", () => {
     );
 
     assert.ok(jane.wallPosts.length >= 2);
+    assert.deepEqual(jane.wallPosts[0].reactions["🔥"].length, 4);
+    assert.deepEqual(jane.wallPosts[0].reactions["🎉"].length, 2);
+    assert.deepEqual(jane.wallPosts[1].reactions["🤘"].length, 1);
+    assert.equal(formatRelativeTime(jane.wallPosts[0].createdAt), "2 hours ago");
+    assert.equal(formatRelativeTime(jane.wallPosts[1].createdAt), "6 days ago");
+
+    // Seeded Profile Wall reactions survive profileWallStore normalization intact
+    const normalizedJaneWall = getWallPosts(jane.friendId, jane.wallPosts);
+    assert.equal(normalizedJaneWall[0].reactions["🔥"].length, 4);
+    assert.equal(normalizedJaneWall[0].reactions["🎉"].length, 2);
+    assert.equal(normalizedJaneWall[1].reactions["🤘"].length, 1);
+
+    // Event history uses canonical Created / Joined roles and no dead positiveFeedback
+    for (const profile of MOCK_PROFILES) {
+      for (const event of profile.eventHistory) {
+        assert.ok(
+          event.role === "Created" || event.role === "Joined",
+          `Unexpected event role "${event.role}" on ${profile.username}`,
+        );
+        assert.equal("positiveFeedback" in event, false);
+      }
+      for (const stamp of profile.receivedStamps) {
+        assert.equal(stamp.giverKey, stamp.giverFriendId);
+      }
+    }
+
     assert.ok(jane.receivedStamps.length >= 3);
     assert.deepEqual(
       jane.receivedStamps.slice(0, 3).map((stamp) => stamp.giverUsername),
       ["ennagraffles", "fillipmocap", "michalbojchkin"],
     );
+
+    // Empty mock profiles preserve receivedStamps: []
+    for (const emptyStampMember of ["fillipmocap", "michalbojchkin", "Michael Busch"]) {
+      const resolved = resolveMemberProfile(emptyStampMember, null);
+      assert.deepEqual(resolved.receivedStamps, []);
+    }
 
     for (const friend of DEMO_FRIENDS) {
       const resolved = resolveMemberProfile(friend, null);
@@ -125,6 +159,19 @@ describe("resolveMemberProfile", () => {
 
     const byHandle = resolveMemberProfile("@alexmorgan", currentUser);
     assert.equal(byHandle.isOwnProfile, true);
+  });
+
+  it("keeps getProfileUserKey identical between currentUser and resolved own profile when only username is present", () => {
+    const usernameOnlyUser = { username: "Alex Morgan" };
+    const resolved = resolveMemberProfile(null, usernameOnlyUser);
+    assert.equal(resolved.isOwnProfile, true);
+    assert.equal(resolved.id, undefined);
+    assert.equal(resolved.friendId, undefined);
+    assert.equal(
+      getProfileUserKey(resolved),
+      getProfileUserKey(usernameOnlyUser),
+    );
+    assert.equal(getProfileUserKey(resolved), "Alex Morgan");
   });
 
   it("matches pre-seeded mock profiles by friendId, id, username, or @handle without mutating shared data", () => {

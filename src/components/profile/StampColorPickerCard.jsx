@@ -1,9 +1,12 @@
 import { useRef, useState } from "react";
-import { hexToHsv, hsvToHex, parseHexInput } from "../../data/colorUtils";
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
+import {
+  clamp,
+  hexToHsv,
+  hsvToHex,
+  parseHexInput,
+  pointerToHue,
+  pointerToSv,
+} from "../../data/colorUtils";
 
 export default function StampColorPickerCard({ label, value, onChange }) {
   const normalizedValue = parseHexInput(value) || "#000000";
@@ -15,14 +18,18 @@ export default function StampColorPickerCard({ label, value, onChange }) {
 
   const padRef = useRef(null);
   const hueRef = useRef(null);
+  const activeDragRef = useRef(null);
 
   const hue = parsedHsv.s > 0 && parsedHsv.v > 0 ? parsedHsv.h : preservedHue;
   const sat = parsedHsv.s;
   const val = parsedHsv.v;
 
   const commitHsv = (nextH, nextS, nextV) => {
-    setPreservedHue(nextH);
-    const nextHex = hsvToHex(nextH, nextS, nextV);
+    const safeH = clamp(nextH, 0, 359.9);
+    const safeS = clamp(nextS, 0, 1);
+    const safeV = clamp(nextV, 0, 1);
+    setPreservedHue(safeH);
+    const nextHex = hsvToHex(safeH, safeS, safeV);
     setEditingHex(null);
     onChange(nextHex);
   };
@@ -30,19 +37,53 @@ export default function StampColorPickerCard({ label, value, onChange }) {
   const updateFromPad = (clientX, clientY) => {
     const rect = padRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return;
-    const nextS = clamp(((clientX - rect.left) / rect.width) * 100, 0, 100);
-    const nextV = clamp((1 - (clientY - rect.top) / rect.height) * 100, 0, 100);
-    commitHsv(hue, nextS, nextV);
+    const { s, v } = pointerToSv(clientX, clientY, rect);
+    commitHsv(hue, s, v);
   };
 
   const updateFromHue = (clientX) => {
     const rect = hueRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0) return;
-    const nextH = clamp(((clientX - rect.left) / rect.width) * 360, 0, 359.9);
+    const nextH = clamp(pointerToHue(clientX, rect), 0, 359.9);
     commitHsv(nextH, sat, val);
   };
 
-  const pureHueHex = hsvToHex(hue, 100, 100);
+  const handlePointerEnd = (event) => {
+    if (activeDragRef.current) {
+      activeDragRef.current = null;
+      event.currentTarget.releasePointerCapture?.(event.pointerId);
+    }
+  };
+
+  const handlePadKeyDown = (event) => {
+    const step = event.shiftKey ? 0.1 : 0.04;
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      commitHsv(hue, sat + step, val);
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      commitHsv(hue, sat - step, val);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      commitHsv(hue, sat, val + step);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      commitHsv(hue, sat, val - step);
+    }
+  };
+
+  const handleHueKeyDown = (event) => {
+    const step = event.shiftKey ? 20 : 10;
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+      event.preventDefault();
+      commitHsv((hue + step) % 360, sat, val);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+      event.preventDefault();
+      commitHsv((hue - step + 360) % 360, sat, val);
+    }
+  };
+
+  const pureHueHex = hsvToHex(hue, 1, 1);
   const displayedHex = editingHex !== null ? editingHex : normalizedValue;
 
   return (
@@ -54,17 +95,28 @@ export default function StampColorPickerCard({ label, value, onChange }) {
       {/* 2D Saturation / Brightness pad */}
       <div
         aria-label={`${label} saturation and brightness`}
-        className="relative mt-2.5 h-[84px] w-full cursor-crosshair select-none touch-none overflow-hidden rounded-lg border border-black/8 dark:border-white/10"
+        aria-valuemax={100}
+        aria-valuemin={0}
+        aria-valuenow={Math.round(sat * 100)}
+        aria-valuetext={`Saturation ${Math.round(sat * 100)}%, brightness ${Math.round(val * 100)}%`}
+        className="relative mt-2.5 h-[84px] w-full cursor-crosshair touch-none overflow-hidden rounded-lg border border-black/8 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF813E] dark:border-white/10"
+        onKeyDown={handlePadKeyDown}
+        onPointerCancel={handlePointerEnd}
         onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
+          event.preventDefault();
+          activeDragRef.current = "pad";
+          event.currentTarget.setPointerCapture?.(event.pointerId);
           updateFromPad(event.clientX, event.clientY);
         }}
         onPointerMove={(event) => {
-          if (event.buttons === 0) return;
+          if (activeDragRef.current !== "pad") return;
           updateFromPad(event.clientX, event.clientY);
         }}
+        onPointerUp={handlePointerEnd}
         ref={padRef}
+        role="slider"
         style={{ backgroundColor: pureHueHex }}
+        tabIndex={0}
       >
         <div
           className="pointer-events-none absolute inset-0"
@@ -82,8 +134,8 @@ export default function StampColorPickerCard({ label, value, onChange }) {
           aria-hidden="true"
           className="pointer-events-none absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_1px_4px_rgba(0,0,0,0.5)]"
           style={{
-            left: `${sat}%`,
-            top: `${100 - val}%`,
+            left: `${sat * 100}%`,
+            top: `${(1 - val) * 100}%`,
             backgroundColor: normalizedValue,
           }}
         />
@@ -95,24 +147,20 @@ export default function StampColorPickerCard({ label, value, onChange }) {
         aria-valuemax={360}
         aria-valuemin={0}
         aria-valuenow={Math.round(hue)}
-        className="relative mt-3 h-2.5 w-full cursor-pointer select-none touch-none rounded-full"
-        onKeyDown={(event) => {
-          if (event.key === "ArrowRight" || event.key === "ArrowUp") {
-            event.preventDefault();
-            commitHsv((hue + 10) % 360, sat, val);
-          } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
-            event.preventDefault();
-            commitHsv((hue + 350) % 360, sat, val);
-          }
-        }}
+        className="relative mt-3 h-2.5 w-full cursor-pointer touch-none rounded-full select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF813E]"
+        onKeyDown={handleHueKeyDown}
+        onPointerCancel={handlePointerEnd}
         onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
+          event.preventDefault();
+          activeDragRef.current = "hue";
+          event.currentTarget.setPointerCapture?.(event.pointerId);
           updateFromHue(event.clientX);
         }}
         onPointerMove={(event) => {
-          if (event.buttons === 0) return;
+          if (activeDragRef.current !== "hue") return;
           updateFromHue(event.clientX);
         }}
+        onPointerUp={handlePointerEnd}
         ref={hueRef}
         role="slider"
         style={{

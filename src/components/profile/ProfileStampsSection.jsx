@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { getProfileHandle, getProfileUserKey } from "../../data/profileStore";
 import {
   attemptGiveStamp,
-  getDemoSeedStampsForMember,
   getPersonalStamp,
   getReceivedStamps,
   getStampGiverProfileTarget,
@@ -20,10 +19,6 @@ export default function ProfileStampsSection({
   currentUser,
   member,
   isOwnProfile = true,
-  seedStamps,
-  onGiveStamp,
-  onStampGiven,
-  onGiverClick,
   onOpenProfile,
 }) {
   const [, setStampRevision] = useState(0);
@@ -52,15 +47,8 @@ export default function ProfileStampsSection({
   ).trim();
 
   const resolvedSeedStamps = useMemo(() => {
-    if (Array.isArray(seedStamps)) return seedStamps;
-    if (
-      Array.isArray(member?.receivedStamps) &&
-      member.receivedStamps.length > 0
-    ) {
-      return member.receivedStamps;
-    }
-    return getDemoSeedStampsForMember(member);
-  }, [member, seedStamps]);
+    return Array.isArray(member?.receivedStamps) ? member.receivedStamps : [];
+  }, [member]);
 
   const personalStamp = getPersonalStamp(ownKey);
   const receivedStamps = getReceivedStamps(memberKey, resolvedSeedStamps);
@@ -94,7 +82,6 @@ export default function ProfileStampsSection({
 
       if (result.ok) {
         setConfirmationStamp(result.stamp);
-        onStampGiven?.(result.stamp);
       }
       return;
     }
@@ -106,15 +93,6 @@ export default function ProfileStampsSection({
   const handleGiveStamp = () => {
     if (isOwnProfile || hasGiven) return;
 
-    if (onGiveStamp) {
-      onGiveStamp({
-        giverKey: ownKey,
-        recipientKey: memberKey,
-        seedStamps: resolvedSeedStamps,
-      });
-      return;
-    }
-
     const result = attemptGiveStamp({
       giverKey: ownKey,
       giverUsername,
@@ -125,7 +103,6 @@ export default function ProfileStampsSection({
 
     if (result.ok) {
       setConfirmationStamp(result.stamp);
-      onStampGiven?.(result.stamp);
       return;
     }
 
@@ -136,22 +113,16 @@ export default function ProfileStampsSection({
     }
   };
 
-  const canOpenGiverProfile = Boolean(onGiverClick || onOpenProfile);
-  const handleGiverClick = canOpenGiverProfile
+  const handleGiverClick = onOpenProfile
     ? (stamp) => {
         setIsHistoryOpen(false);
         setIsCreatorOpen(false);
         setPendingGiveAfterCreate(false);
         setConfirmationStamp(null);
 
-        if (onGiverClick) {
-          onGiverClick(stamp);
-          return;
-        }
-
         const target = getStampGiverProfileTarget(stamp);
         if (target) {
-          onOpenProfile?.(target);
+          onOpenProfile(target);
         }
       }
     : undefined;
@@ -172,6 +143,7 @@ export default function ProfileStampsSection({
       <StampHistoryModal
         hasPersonalStamp={Boolean(personalStamp)}
         isOpen={isHistoryOpen}
+        isOwnProfile={isOwnProfile}
         onClose={() => setIsHistoryOpen(false)}
         onGiverClick={handleGiverClick}
         onOpenCreateStamp={handleOpenCreator}

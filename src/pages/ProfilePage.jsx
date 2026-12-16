@@ -15,7 +15,6 @@ import {
 export default function ProfilePage({
   eventHistory = [],
   isDark,
-  onOpenChat,
   onOpenFriendChat,
   onOpenOwnProfile,
   onOpenProfile,
@@ -27,7 +26,6 @@ export default function ProfilePage({
   const activeMember = resolveMemberProfile(profileTarget, user);
   const isOwnProfile = activeMember.isOwnProfile;
   const memberKey = getProfileUserKey(activeMember);
-  const openFriendChat = onOpenFriendChat || onOpenChat;
 
   const [, setStoreRevision] = useState(0);
   const [failedBannerUrl, setFailedBannerUrl] = useState("");
@@ -50,8 +48,8 @@ export default function ProfilePage({
   const canvasColor = customization.canvasColor;
 
   const handleMessageMember = () => {
-    if (openFriendChat) {
-      openFriendChat({
+    if (onOpenFriendChat) {
+      onOpenFriendChat({
         id: activeMember.friendId || activeMember.id || memberKey,
         friendId: activeMember.friendId || activeMember.id || memberKey,
         name: activeMember.username,
@@ -149,7 +147,7 @@ export default function ProfilePage({
           {/* History of Events slot (Ticket 05) */}
           <div className="min-w-0">
             <ProfileEventHistoryCard
-              events={activeMember?.eventHistory ?? (isOwnProfile ? eventHistory : [])}
+              events={isOwnProfile ? eventHistory : activeMember?.eventHistory || []}
               isOwnProfile={isOwnProfile}
               memberKey={memberKey}
               username={activeMember?.username || activeMember?.name || ""}

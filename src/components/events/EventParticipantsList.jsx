@@ -91,6 +91,7 @@ export default function EventParticipantsList({
               username: host || "Event host",
               name: host || "Event host",
               photo: null,
+              isPlaceholder: !host || host === "Event host",
             },
           ]
         : [];
@@ -120,7 +121,7 @@ export default function EventParticipantsList({
               className="flex min-w-0 items-center gap-2"
               key={participant.id}
             >
-              {onOpenProfile ? (
+              {onOpenProfile && !participant.isPlaceholder ? (
                 <button
                   aria-label={`Open ${participant.name}'s profile`}
                   className="group -mx-1.5 flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl px-1.5 py-1 text-left transition hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7fc0] dark:hover:bg-white/10"
