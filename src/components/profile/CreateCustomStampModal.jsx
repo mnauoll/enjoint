@@ -9,8 +9,15 @@ import StampArtwork from "./StampArtwork";
 import StampColorPickerCard from "./StampColorPickerCard";
 import StampIcon from "./StampIcon";
 
-function CreateCustomStampDialog({ initialStamp, onClose, onSave }) {
+function CreateCustomStampDialog({
+  initialStamp,
+  submitLabel,
+  onClose,
+  onSave,
+}) {
   const isEditing = Boolean(initialStamp);
+  const resolvedSubmitLabel =
+    submitLabel || (isEditing ? "Save stamp" : "Create stamp");
   const [draft, setDraft] = useState(() =>
     normalizeStampDesign(initialStamp, DEFAULT_STAMP_DESIGN),
   );
@@ -172,7 +179,7 @@ function CreateCustomStampDialog({ initialStamp, onClose, onSave }) {
             className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-gradient-to-r from-[#FF7FC0] to-[#FF813E] px-6 text-[13px] font-semibold text-[#1A1A1A] shadow-sm transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0]"
             type="submit"
           >
-            {isEditing ? "Save stamp" : "Create stamp"}
+            {resolvedSubmitLabel}
           </button>
         </div>
       </form>
@@ -183,6 +190,7 @@ function CreateCustomStampDialog({ initialStamp, onClose, onSave }) {
 export default function CreateCustomStampModal({
   isOpen,
   initialStamp = null,
+  submitLabel = "",
   onClose,
   onSave,
 }) {
@@ -193,6 +201,7 @@ export default function CreateCustomStampModal({
       initialStamp={initialStamp}
       onClose={onClose}
       onSave={onSave}
+      submitLabel={submitLabel}
     />
   );
 }

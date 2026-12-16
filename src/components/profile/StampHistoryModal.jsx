@@ -77,7 +77,7 @@ export default function StampHistoryModal({
                       <button
                         className="mt-3 max-w-full cursor-pointer truncate text-[14px] font-bold text-[#18181B] transition hover:text-[#A12661] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:text-[#F5F5F7] dark:hover:text-[#F472B6]"
                         onClick={() => onGiverClick(stamp)}
-                        title={attribution}
+                        title={`View ${stamp.giverUsername}'s profile`}
                         type="button"
                       >
                         {attribution}

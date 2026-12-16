@@ -418,6 +418,94 @@ export function giveStamp(
   };
 }
 
+export function attemptGiveStamp(
+  {
+    giverKey: rawGiverKey,
+    giverUsername,
+    giverHandle,
+    recipientKey: rawRecipientKey,
+    seedStamps = [],
+  },
+  storage,
+) {
+  const giverKey = getProfileUserKey(rawGiverKey);
+  const recipientKey = getProfileUserKey(rawRecipientKey);
+
+  if (giverKey === recipientKey) {
+    return { ok: false, reason: "self" };
+  }
+
+  if (hasGivenStamp(giverKey, recipientKey, seedStamps, storage)) {
+    return { ok: false, reason: "already-given" };
+  }
+
+  const personal = getPersonalStamp(giverKey, storage);
+  if (!personal) {
+    return { ok: false, reason: "needs-personal-stamp" };
+  }
+
+  return giveStamp(
+    {
+      giverKey,
+      giverUsername,
+      giverHandle,
+      recipientKey,
+      seedStamps,
+    },
+    storage,
+  );
+}
+
+export function savePersonalStampAndGive(
+  {
+    giverKey: rawGiverKey,
+    giverUsername,
+    giverHandle,
+    recipientKey: rawRecipientKey,
+    design,
+    seedStamps = [],
+  },
+  storage,
+) {
+  const giverKey = getProfileUserKey(rawGiverKey);
+  const personalStamp = savePersonalStamp(giverKey, design, storage);
+  const result = giveStamp(
+    {
+      giverKey,
+      giverUsername,
+      giverHandle,
+      recipientKey: rawRecipientKey,
+      seedStamps,
+    },
+    storage,
+  );
+  return {
+    ...result,
+    personalStamp,
+  };
+}
+
+export function getStampGiverProfileTarget(stamp) {
+  if (!stamp || typeof stamp !== "object") return null;
+
+  const friendId =
+    typeof stamp.giverKey === "string" ? stamp.giverKey.trim() : "";
+  const username =
+    (typeof stamp.giverUsername === "string" && stamp.giverUsername.trim()) ||
+    (typeof stamp.giverHandle === "string" && stamp.giverHandle.trim()) ||
+    friendId;
+  const handle =
+    typeof stamp.giverHandle === "string" ? stamp.giverHandle.trim() : "";
+
+  if (!friendId && !username) return null;
+
+  return {
+    friendId,
+    username,
+    ...(handle ? { handle } : {}),
+  };
+}
+
 export function subscribeToStamps(onChange) {
   if (
     typeof window === "undefined" ||
