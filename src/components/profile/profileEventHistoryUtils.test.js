@@ -3,10 +3,51 @@ import { describe, it } from "node:test";
 import { resolveMemberProfile } from "../../data/mockProfiles.js";
 import {
   adaptHistoryEvent,
+  filterEventsForViewer,
   formatEventHistory,
   getEventHistoryModalTitle,
   parseHistoryEventDate,
+  resolveEventStatusLabel,
 } from "./profileEventHistoryUtils.js";
+
+describe("event status label and viewer filtering", () => {
+  const now = new Date(2026, 11, 16);
+
+  it("labels past events Completed and upcoming events Joined, honoring an explicit completed flag", () => {
+    assert.equal(
+      resolveEventStatusLabel({ date: "25.10.2026" }, parseHistoryEventDate("25.10.2026"), now),
+      "Completed",
+    );
+    assert.equal(
+      resolveEventStatusLabel({ date: "20.12.2026" }, parseHistoryEventDate("20.12.2026"), now),
+      "Joined",
+    );
+    assert.equal(
+      resolveEventStatusLabel({ date: "16.12.2026" }, parseHistoryEventDate("16.12.2026"), now),
+      "Joined",
+    );
+    assert.equal(resolveEventStatusLabel({ completed: true, date: "20.12.2026" }, null, now), "Completed");
+    assert.equal(resolveEventStatusLabel({ completed: false, date: "01.01.2020" }, null, now), "Joined");
+    assert.equal(resolveEventStatusLabel({}, null, now), "Completed");
+  });
+
+  it("shows every event on the own profile but only completed ones to other viewers", () => {
+    const adapted = formatEventHistory(
+      [
+        { id: 1, title: "Done", date: "25.10.2026" },
+        { id: 2, title: "Soon", date: "20.12.2026" },
+      ],
+      { now },
+    );
+    assert.deepEqual(adapted.map((event) => event.statusLabel), ["Joined", "Completed"]);
+    assert.equal(filterEventsForViewer(adapted, { isOwnProfile: true }).length, 2);
+    assert.deepEqual(
+      filterEventsForViewer(adapted, { isOwnProfile: false }).map((event) => event.title),
+      ["Done"],
+    );
+    assert.deepEqual(filterEventsForViewer(null), []);
+  });
+});
 
 describe("parseHistoryEventDate", () => {
   it("parses DD.MM.YYYY, ISO YYYY-MM-DD, and human-readable month dates accurately", () => {
@@ -67,7 +108,7 @@ describe("adaptHistoryEvent", () => {
         createdByUser: true,
         host: "Jane",
       },
-      { memberUsername: "Jane" },
+      { memberUsername: "Jane", now: new Date(2027, 0, 1) },
     );
 
     assert.deepEqual(adapted, {
@@ -75,6 +116,7 @@ describe("adaptHistoryEvent", () => {
       title: "Evening Walk Center",
       photo: "/events/evening-walk.png",
       roleLabel: "Created",
+      statusLabel: "Completed",
       hostLabel: "Created by Jane",
       formattedDate: "Oct 25, 2026",
       formattedLongDate: "October 25, 2026",
@@ -93,7 +135,7 @@ describe("adaptHistoryEvent", () => {
         role: "Joined",
         host: "Michal",
       },
-      { memberUsername: "Jane" },
+      { memberUsername: "Jane", now: new Date(2027, 0, 1) },
     );
 
     assert.deepEqual(adapted, {
@@ -101,6 +143,7 @@ describe("adaptHistoryEvent", () => {
       title: "Let's play Minecraft",
       photo: "https://cdn.example.com/sunflowers.jpg",
       roleLabel: "Joined",
+      statusLabel: "Completed",
       hostLabel: "Joined",
       formattedDate: "Jun 9, 2026",
       formattedLongDate: "June 9, 2026",
@@ -142,6 +185,7 @@ describe("adaptHistoryEvent", () => {
       title: "Pop-up Sketching",
       photo: null,
       roleLabel: "Created",
+      statusLabel: "Completed",
       hostLabel: "Created by Jane Cooper",
       formattedDate: "",
       formattedLongDate: "",

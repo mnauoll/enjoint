@@ -103,57 +103,57 @@ function CreateCustomStampDialog({
       role="dialog"
     >
       <form
-        className="flex max-h-[92vh] w-full max-w-[980px] flex-col rounded-3xl border border-black/6 bg-white px-6 py-6 shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:px-9 sm:py-8 dark:border-[#262535] dark:bg-[#12121A] dark:shadow-[0_24px_64px_rgba(0,0,0,0.55)]"
+        className="flex max-h-[92vh] w-full max-w-[784px] flex-col rounded-[20px] border border-black/6 bg-white px-5 py-5 shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:px-7 sm:py-6 dark:border-[#262535] dark:bg-[#12121A] dark:shadow-[0_24px_64px_rgba(0,0,0,0.55)]"
         onSubmit={handleSubmit}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2
-              className="font-rubik text-[24px] leading-[1.2] font-bold tracking-[-0.01em] text-[#18181B] sm:text-[28px] dark:text-[#F5F5F7]"
+              className="font-rubik text-[20px] leading-[1.2] font-bold tracking-[-0.01em] text-[#18181B] sm:text-[22px] dark:text-[#F5F5F7]"
               id="create-custom-stamp-title"
             >
               Create a custom stamp.
             </h2>
-            <p className="mt-1 text-[14px] text-[#6B7280] dark:text-[#9CA3AF]">
+            <p className="mt-0.5 text-[12px] text-[#6B7280] dark:text-[#9CA3AF]">
               Turn a good feeling into something collectible.
             </p>
           </div>
 
           <button
             aria-label="Close stamp creator"
-            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#374151] transition hover:bg-[#F7F7F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-[#2E2D3D] dark:bg-[#1A1A24] dark:text-[#E5E7EB] dark:hover:bg-[#232230]"
+            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#374151] transition hover:bg-[#F7F7F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-[#2E2D3D] dark:bg-[#1A1A24] dark:text-[#E5E7EB] dark:hover:bg-[#232230]"
             onClick={onClose}
             type="button"
           >
-            <X aria-hidden="true" className="size-4" strokeWidth={2.2} />
+            <X aria-hidden="true" className="size-3.5" strokeWidth={2.2} />
           </button>
         </div>
 
         {/* Scrollable body */}
-        <div className="mt-5 flex-1 overflow-y-auto pr-1">
+        <div className="mt-4 flex-1 overflow-y-auto pr-1">
           {/* Live Preview */}
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-[#F5D6E8] bg-[#FFF7FB] px-6 py-6 dark:border-[#372E4A] dark:bg-[#221C2D]">
-            <span className="text-[11px] font-semibold tracking-[0.08em] text-[#777777] uppercase dark:text-[#9CA3AF]">
+          <div className="flex flex-col items-center justify-center rounded-xl border border-[#F5D6E8] bg-[#FFF7FB] px-5 py-4 dark:border-[#372E4A] dark:bg-[#221C2D]">
+            <span className="text-[10px] font-semibold tracking-[0.08em] text-[#777777] uppercase dark:text-[#9CA3AF]">
               LIVE PREVIEW
             </span>
             <StampArtwork
-              className="mt-3.5"
+              className="mt-2.5"
               design={draft}
-              size={126}
+              size={100}
               variant="preview"
             />
           </div>
 
           {/* Choose an icon (all 56 Figma icons) */}
-          <div className="mt-6">
-            <h3 className="text-[16px] font-bold text-[#18181B] dark:text-[#F5F5F7]">
+          <div className="mt-4">
+            <h3 className="text-[13px] font-bold text-[#18181B] dark:text-[#F5F5F7]">
               Choose an icon
             </h3>
-            <div className="mt-2.5 h-[214px] overflow-y-auto rounded-2xl border border-[#E5E7EB] bg-white p-3 dark:border-[#2D2C3D] dark:bg-[#181722]">
+            <div className="mt-2 h-[172px] overflow-y-auto rounded-xl border border-[#E5E7EB] bg-white p-2.5 dark:border-[#2D2C3D] dark:bg-[#181722]">
               <div
                 aria-label="Stamp icons"
-                className="grid grid-cols-5 gap-x-[7px] gap-y-2 sm:grid-cols-8 lg:grid-cols-11"
+                className="grid grid-cols-5 gap-x-1.5 gap-y-1.5 sm:grid-cols-8 lg:grid-cols-11"
                 ref={gridRef}
                 role="radiogroup"
               >
@@ -165,8 +165,8 @@ function CreateCustomStampDialog({
                       aria-label={icon.label}
                       className={
                         isSelected
-                          ? "flex h-[56px] w-full cursor-pointer items-center justify-center rounded-xl border-2 border-[#FF813E] bg-[#FFF3E6] text-[#FF813E] transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF813E] dark:border-[#FF813E] dark:bg-[#2E2018] dark:text-[#FF813E]"
-                          : "flex h-[56px] w-full cursor-pointer items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-[#374151] transition hover:border-[#D1D5DB] hover:bg-[#F9FAFB] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] dark:border-[#2F2D40] dark:bg-[#1C1B26] dark:text-[#E5E7EB] dark:hover:border-[#464460] dark:hover:bg-[#242233]"
+                          ? "flex h-[45px] w-full cursor-pointer items-center justify-center rounded-lg border-2 border-[#FF813E] bg-[#FFF3E6] text-[#FF813E] transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF813E] dark:border-[#FF813E] dark:bg-[#2E2018] dark:text-[#FF813E]"
+                          : "flex h-[45px] w-full cursor-pointer items-center justify-center rounded-lg border border-[#E5E7EB] bg-white text-[#374151] transition hover:border-[#D1D5DB] hover:bg-[#F9FAFB] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] dark:border-[#2F2D40] dark:bg-[#1C1B26] dark:text-[#E5E7EB] dark:hover:border-[#464460] dark:hover:bg-[#242233]"
                       }
                       key={icon.id}
                       onClick={() =>
@@ -183,7 +183,7 @@ function CreateCustomStampDialog({
                     >
                       <StampIcon
                         iconId={icon.id}
-                        size={28}
+                        size={22}
                         strokeWidth={1.65}
                       />
                     </button>
@@ -194,11 +194,11 @@ function CreateCustomStampDialog({
           </div>
 
           {/* Stamp colors */}
-          <div className="mt-6">
-            <h3 className="text-[16px] font-bold text-[#18181B] dark:text-[#F5F5F7]">
+          <div className="mt-4">
+            <h3 className="text-[13px] font-bold text-[#18181B] dark:text-[#F5F5F7]">
               Stamp colors
             </h3>
-            <div className="mt-2.5 grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-3">
               <StampColorPickerCard
                 label="Stamp background color"
                 onChange={(bgColor) =>
@@ -225,9 +225,9 @@ function CreateCustomStampDialog({
         </div>
 
         {/* Footer */}
-        <div className="mt-6 flex items-center justify-end gap-4 border-t border-[#ECEEF2] pt-5 dark:border-[#262535]">
+        <div className="mt-5 flex items-center justify-end gap-3 border-t border-[#ECEEF2] pt-4 dark:border-[#262535]">
           <button
-            className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full border border-[#E5E7EB] bg-white px-6 text-[13px] font-semibold text-[#18181B] transition hover:bg-[#F7F7F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-[#2E2D3E] dark:bg-[#161620] dark:text-[#F3F4F6] dark:hover:bg-[#1F1F2C]"
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-full border border-[#E5E7EB] bg-white px-5 text-[11px] font-semibold text-[#18181B] transition hover:bg-[#F7F7F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-[#2E2D3E] dark:bg-[#161620] dark:text-[#F3F4F6] dark:hover:bg-[#1F1F2C]"
             onClick={onClose}
             type="button"
           >
@@ -235,7 +235,7 @@ function CreateCustomStampDialog({
           </button>
 
           <button
-            className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-gradient-to-r from-[#FF7FC0] to-[#FF813E] px-6 text-[13px] font-semibold text-[#1A1A1A] shadow-sm transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0]"
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-full bg-gradient-to-r from-[#FF7FC0] to-[#FF813E] px-5 text-[11px] font-semibold text-[#1A1A1A] shadow-sm transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0]"
             type="submit"
           >
             {resolvedSubmitLabel}

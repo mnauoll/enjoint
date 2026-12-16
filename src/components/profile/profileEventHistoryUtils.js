@@ -171,10 +171,29 @@ function resolveRoleLabel(event, hostName, memberUsername) {
   return "Joined";
 }
 
+function startOfToday(now = new Date()) {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+/**
+ * "Completed" once the event has happened, "Joined" while it is still ahead.
+ * An explicit `completed` boolean on the event wins; otherwise the date decides
+ * and undated events are treated as completed.
+ */
+export function resolveEventStatusLabel(event, parsedDate, now = new Date()) {
+  if (event && typeof event.completed === "boolean") {
+    return event.completed ? "Completed" : "Joined";
+  }
+  if (!parsedDate) return "Completed";
+  return parsedDate.getTime() < startOfToday(now).getTime()
+    ? "Completed"
+    : "Joined";
+}
+
 export function adaptHistoryEvent(event, options = {}) {
   if (!event || typeof event !== "object") return null;
 
-  const { fallbackIndex = 0, memberUsername = "" } = options;
+  const { fallbackIndex = 0, memberUsername = "", now } = options;
   const hostName = resolveHostName(event);
   const roleLabel = resolveRoleLabel(event, hostName, memberUsername);
   const effectiveHost =
@@ -187,6 +206,7 @@ export function adaptHistoryEvent(event, options = {}) {
       : "Joined";
 
   const parsedDate = parseHistoryEventDate(event.date);
+  const statusLabel = resolveEventStatusLabel(event, parsedDate, now);
   const rawDateText =
     typeof event.date === "string" ? event.date.split("·")[0].trim() : "";
 
@@ -221,6 +241,7 @@ export function adaptHistoryEvent(event, options = {}) {
     title,
     photo: resolvePhotoUrl(event),
     roleLabel,
+    statusLabel,
     hostLabel,
     formattedDate,
     formattedLongDate,
@@ -256,6 +277,16 @@ export function formatEventHistory(events, options = {}) {
   });
 
   return decorated.map((entry) => entry.adapted);
+}
+
+/**
+ * Own profile sees every event (upcoming "Joined" and finished "Completed");
+ * other members only see what has already been completed.
+ */
+export function filterEventsForViewer(events, { isOwnProfile = false } = {}) {
+  if (!Array.isArray(events)) return [];
+  if (isOwnProfile) return events;
+  return events.filter((event) => event && event.statusLabel === "Completed");
 }
 
 export function getEventHistoryModalTitle({ isOwnProfile = false, username = "" } = {}) {

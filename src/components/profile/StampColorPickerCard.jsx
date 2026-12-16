@@ -87,8 +87,8 @@ export default function StampColorPickerCard({ label, value, onChange }) {
   const displayedHex = editingHex !== null ? editingHex : normalizedValue;
 
   return (
-    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-[13px] dark:border-[#2E2D40] dark:bg-[#1A1925]">
-      <div className="text-[13px] font-semibold text-[#18181B] dark:text-[#F5F5F7]">
+    <div className="rounded-xl border border-[#E5E7EB] bg-white p-2.5 dark:border-[#2E2D40] dark:bg-[#1A1925]">
+      <div className="text-[11px] font-semibold text-[#18181B] dark:text-[#F5F5F7]">
         {label}
       </div>
 
@@ -99,7 +99,7 @@ export default function StampColorPickerCard({ label, value, onChange }) {
         aria-valuemin={0}
         aria-valuenow={Math.round(sat * 100)}
         aria-valuetext={`Saturation ${Math.round(sat * 100)}%, brightness ${Math.round(val * 100)}%`}
-        className="relative mt-2.5 h-[84px] w-full cursor-crosshair touch-none overflow-hidden rounded-lg border border-black/8 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF813E] dark:border-white/10"
+        className="relative mt-2 h-[68px] w-full cursor-crosshair touch-none overflow-hidden rounded-lg border border-black/8 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF813E] dark:border-white/10"
         onKeyDown={handlePadKeyDown}
         onPointerCancel={handlePointerEnd}
         onPointerDown={(event) => {
@@ -132,7 +132,7 @@ export default function StampColorPickerCard({ label, value, onChange }) {
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_1px_4px_rgba(0,0,0,0.5)]"
+          className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_1px_4px_rgba(0,0,0,0.5)]"
           style={{
             left: `${sat * 100}%`,
             top: `${(1 - val) * 100}%`,
@@ -147,7 +147,7 @@ export default function StampColorPickerCard({ label, value, onChange }) {
         aria-valuemax={360}
         aria-valuemin={0}
         aria-valuenow={Math.round(hue)}
-        className="relative mt-3 h-2.5 w-full cursor-pointer touch-none rounded-full select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF813E]"
+        className="relative mt-2.5 h-2 w-full cursor-pointer touch-none rounded-full select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF813E]"
         onKeyDown={handleHueKeyDown}
         onPointerCancel={handlePointerEnd}
         onPointerDown={(event) => {
@@ -171,7 +171,7 @@ export default function StampColorPickerCard({ label, value, onChange }) {
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_1px_4px_rgba(0,0,0,0.45)]"
+          className="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_1px_4px_rgba(0,0,0,0.45)]"
           style={{
             left: `${clamp((hue / 360) * 100, 0, 100)}%`,
             backgroundColor: pureHueHex,
@@ -180,15 +180,15 @@ export default function StampColorPickerCard({ label, value, onChange }) {
       </div>
 
       {/* Swatch + HEX input */}
-      <div className="mt-3 flex items-center gap-2.5">
+      <div className="mt-2.5 flex items-center gap-2">
         <span
           aria-hidden="true"
-          className="size-[19px] shrink-0 rounded-[4px] border border-black/10 dark:border-white/15"
+          className="size-4 shrink-0 rounded-[4px] border border-black/10 dark:border-white/15"
           style={{ backgroundColor: normalizedValue }}
         />
         <input
           aria-label={`${label} hex value`}
-          className="w-24 rounded px-1 py-0.5 font-mono text-[13px] font-medium uppercase text-[#18181B] outline-none focus:ring-2 focus:ring-[#FF813E]/60 dark:text-[#F5F5F7]"
+          className="w-20 rounded px-1 py-0.5 font-mono text-[11px] font-medium uppercase text-[#18181B] outline-none focus:ring-2 focus:ring-[#FF813E]/60 dark:text-[#F5F5F7]"
           maxLength={7}
           onBlur={() => {
             if (editingHex !== null) {

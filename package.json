@@ -24,6 +24,7 @@
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
     "autoprefixer": "^10.6.1",
+    "code-inspector-plugin": "^2.0.9",
     "oxlint": "^1.81.0",
     "postcss": "^8.5.30",
     "tailwindcss": "^4.3.3",

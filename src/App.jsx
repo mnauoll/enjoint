@@ -403,6 +403,14 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
       {activeTab === "Profile" ? (
         <ProfilePage
           eventHistory={myEventGroups.history}
+          upcomingEvents={[
+            ...new Map(
+              [...myEventGroups.joined, ...myEventGroups.created].map((event) => [
+                event.id,
+                event,
+              ]),
+            ).values(),
+          ]}
           isDark={isDark}
           onOpenFriendChat={handleOpenFriendChat}
           onOpenOwnProfile={handleOpenOwnProfile}

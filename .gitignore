@@ -22,3 +22,14 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# AI agent configuration
+.agents/
+.scratch/
+skills-lock.json
+AGENTS.md
+CLAUDE.md
+GLOSSARY.md
+docs/agents/
+docs/adr/
+

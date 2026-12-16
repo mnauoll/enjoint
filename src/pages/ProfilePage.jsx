@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import AppHeader from "../components/AppHeader";
 import ProfileEventHistoryCard from "../components/profile/ProfileEventHistoryCard";
 import ProfileIdentityCard from "../components/profile/ProfileIdentityCard";
@@ -14,6 +14,7 @@ import {
 
 export default function ProfilePage({
   eventHistory = [],
+  upcomingEvents = [],
   isDark,
   onOpenFriendChat,
   onOpenOwnProfile,
@@ -47,6 +48,16 @@ export default function ProfilePage({
       : customization.banner;
   const canvasColor = customization.canvasColor;
 
+  const profileEvents = useMemo(() => {
+    if (!isOwnProfile) return activeMember?.eventHistory || [];
+    const completed = eventHistory.map((event) => ({ ...event, completed: true }));
+    const seen = new Set(completed.map((event) => event?.id));
+    const upcoming = upcomingEvents
+      .filter((event) => event && !seen.has(event.id))
+      .map((event) => ({ ...event, completed: false }));
+    return [...completed, ...upcoming];
+  }, [activeMember, eventHistory, isOwnProfile, upcomingEvents]);
+
   const handleMessageMember = () => {
     if (onOpenFriendChat) {
       onOpenFriendChat({
@@ -78,7 +89,7 @@ export default function ProfilePage({
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[460px] overflow-hidden sm:h-[540px] lg:h-[620px]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[368px] overflow-hidden sm:h-[432px] lg:h-[496px]"
       >
         <img
           alt=""
@@ -99,15 +110,15 @@ export default function ProfilePage({
         />
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-[1408px] px-4 pt-[220px] pb-14 sm:px-8 sm:pt-[280px] lg:px-10 lg:pt-[326px]">
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,928fr)_minmax(340px,452fr)] lg:gap-x-7 lg:gap-y-6">
+      <div className="relative z-10 mx-auto w-full max-w-[1128px] px-4 pt-[176px] pb-11 sm:px-6 sm:pt-[224px] lg:px-8 lg:pt-[260px]">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,928fr)_minmax(272px,452fr)] lg:gap-x-[22px] lg:gap-y-5">
           {/* Identity card */}
           <div className="min-w-0 lg:h-full">
             <ProfileIdentityCard
               actions={
                 !isOwnProfile ? (
                   <button
-                    className="inline-flex h-11 min-w-[136px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-r from-[#FF7FC0] to-[#FF813E] px-6 text-[14px] font-semibold text-[#1A1A1A] shadow-sm transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0]"
+                    className="inline-flex h-9 min-w-[110px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-r from-[#FF7FC0] to-[#FF813E] px-5 text-[12px] font-semibold text-[#1A1A1A] shadow-sm transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0]"
                     onClick={handleMessageMember}
                     type="button"
                   >
@@ -139,6 +150,7 @@ export default function ProfilePage({
             <ProfileWallCard
               currentUser={user}
               isProfileOwner={isOwnProfile}
+              onOpenProfile={onOpenProfile}
               profileKey={memberKey}
               seedPosts={activeMember?.wallPosts || []}
             />
@@ -147,7 +159,7 @@ export default function ProfilePage({
           {/* History of Events slot (Ticket 05) */}
           <div className="min-w-0">
             <ProfileEventHistoryCard
-              events={isOwnProfile ? eventHistory : activeMember?.eventHistory || []}
+              events={profileEvents}
               isOwnProfile={isOwnProfile}
               memberKey={memberKey}
               username={activeMember?.username || activeMember?.name || ""}
