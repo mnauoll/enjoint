@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { getProfileHandle, getProfileUserKey } from "../../data/profileStore";
 import {
+  attemptGiveStamp,
   getDemoSeedStampsForMember,
   getPersonalStamp,
   getReceivedStamps,
-  giveStamp,
+  getStampGiverProfileTarget,
   hasGivenStamp,
   savePersonalStamp,
+  savePersonalStampAndGive,
   subscribeToStamps,
 } from "../../data/stampStore";
 import CreateCustomStampModal from "./CreateCustomStampModal";
 import ProfileStampsCard from "./ProfileStampsCard";
 import StampHistoryModal from "./StampHistoryModal";
+import StampSentConfirmationModal from "./StampSentConfirmationModal";
 
 export default function ProfileStampsSection({
   currentUser,
@@ -21,10 +24,13 @@ export default function ProfileStampsSection({
   onGiveStamp,
   onStampGiven,
   onGiverClick,
+  onOpenProfile,
 }) {
   const [, setStampRevision] = useState(0);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isCreatorOpen, setIsCreatorOpen] = useState(false);
+  const [pendingGiveAfterCreate, setPendingGiveAfterCreate] = useState(false);
+  const [confirmationStamp, setConfirmationStamp] = useState(null);
 
   useEffect(() => {
     return subscribeToStamps(() => {
@@ -34,10 +40,23 @@ export default function ProfileStampsSection({
 
   const ownKey = getProfileUserKey(currentUser);
   const memberKey = getProfileUserKey(member);
+  const recipientUsername = (
+    member?.username ||
+    member?.name ||
+    "this member"
+  ).trim();
+  const giverUsername = (
+    currentUser?.username ||
+    currentUser?.name ||
+    "Enjoint member"
+  ).trim();
 
   const resolvedSeedStamps = useMemo(() => {
     if (Array.isArray(seedStamps)) return seedStamps;
-    if (Array.isArray(member?.receivedStamps) && member.receivedStamps.length > 0) {
+    if (
+      Array.isArray(member?.receivedStamps) &&
+      member.receivedStamps.length > 0
+    ) {
       return member.receivedStamps;
     }
     return getDemoSeedStampsForMember(member);
@@ -49,16 +68,44 @@ export default function ProfileStampsSection({
     !isOwnProfile && hasGivenStamp(ownKey, memberKey, resolvedSeedStamps);
 
   const handleOpenCreator = () => {
+    setPendingGiveAfterCreate(false);
     setIsHistoryOpen(false);
     setIsCreatorOpen(true);
   };
 
+  const handleCloseCreator = () => {
+    setPendingGiveAfterCreate(false);
+    setIsCreatorOpen(false);
+  };
+
   const handleSavePersonalStamp = (draft) => {
+    if (pendingGiveAfterCreate && !isOwnProfile) {
+      setPendingGiveAfterCreate(false);
+      setIsCreatorOpen(false);
+
+      const result = savePersonalStampAndGive({
+        giverKey: ownKey,
+        giverUsername,
+        giverHandle: getProfileHandle(giverUsername),
+        recipientKey: memberKey,
+        design: draft,
+        seedStamps: resolvedSeedStamps,
+      });
+
+      if (result.ok) {
+        setConfirmationStamp(result.stamp);
+        onStampGiven?.(result.stamp);
+      }
+      return;
+    }
+
     savePersonalStamp(ownKey, draft);
     setIsCreatorOpen(false);
   };
 
   const handleGiveStamp = () => {
+    if (isOwnProfile || hasGiven) return;
+
     if (onGiveStamp) {
       onGiveStamp({
         giverKey: ownKey,
@@ -68,22 +115,46 @@ export default function ProfileStampsSection({
       return;
     }
 
-    const giverUsername = (
-      currentUser?.username ||
-      currentUser?.name ||
-      "Enjoint member"
-    ).trim();
-    const result = giveStamp({
+    const result = attemptGiveStamp({
       giverKey: ownKey,
       giverUsername,
       giverHandle: getProfileHandle(giverUsername),
       recipientKey: memberKey,
       seedStamps: resolvedSeedStamps,
     });
+
     if (result.ok) {
+      setConfirmationStamp(result.stamp);
       onStampGiven?.(result.stamp);
+      return;
+    }
+
+    if (result.reason === "needs-personal-stamp") {
+      setIsHistoryOpen(false);
+      setPendingGiveAfterCreate(true);
+      setIsCreatorOpen(true);
     }
   };
+
+  const canOpenGiverProfile = Boolean(onGiverClick || onOpenProfile);
+  const handleGiverClick = canOpenGiverProfile
+    ? (stamp) => {
+        setIsHistoryOpen(false);
+        setIsCreatorOpen(false);
+        setPendingGiveAfterCreate(false);
+        setConfirmationStamp(null);
+
+        if (onGiverClick) {
+          onGiverClick(stamp);
+          return;
+        }
+
+        const target = getStampGiverProfileTarget(stamp);
+        if (target) {
+          onOpenProfile?.(target);
+        }
+      }
+    : undefined;
 
   return (
     <>
@@ -92,7 +163,7 @@ export default function ProfileStampsSection({
         hasPersonalStamp={Boolean(personalStamp)}
         isOwnProfile={isOwnProfile}
         onGiveStamp={handleGiveStamp}
-        onGiverClick={onGiverClick}
+        onGiverClick={handleGiverClick}
         onOpenCreateStamp={handleOpenCreator}
         onOpenHistory={() => setIsHistoryOpen(true)}
         receivedStamps={receivedStamps}
@@ -102,14 +173,7 @@ export default function ProfileStampsSection({
         hasPersonalStamp={Boolean(personalStamp)}
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
-        onGiverClick={
-          onGiverClick
-            ? (stamp) => {
-                setIsHistoryOpen(false);
-                onGiverClick(stamp);
-              }
-            : undefined
-        }
+        onGiverClick={handleGiverClick}
         onOpenCreateStamp={handleOpenCreator}
         receivedStamps={receivedStamps}
       />
@@ -117,8 +181,16 @@ export default function ProfileStampsSection({
       <CreateCustomStampModal
         initialStamp={personalStamp}
         isOpen={isCreatorOpen}
-        onClose={() => setIsCreatorOpen(false)}
+        onClose={handleCloseCreator}
         onSave={handleSavePersonalStamp}
+        submitLabel={pendingGiveAfterCreate ? "Create & give stamp" : ""}
+      />
+
+      <StampSentConfirmationModal
+        isOpen={Boolean(confirmationStamp)}
+        onClose={() => setConfirmationStamp(null)}
+        recipientUsername={recipientUsername}
+        stamp={confirmationStamp}
       />
     </>
   );

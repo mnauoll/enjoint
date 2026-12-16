@@ -18,6 +18,7 @@ export default function ProfilePage({
   onOpenChat,
   onOpenFriendChat,
   onOpenOwnProfile,
+  onOpenProfile,
   onTabChange,
   profileTarget = null,
   setIsDark,
@@ -124,12 +125,14 @@ export default function ProfilePage({
             />
           </div>
 
-          {/* Stamps slot (Ticket 07) */}
+          {/* Stamps slot (Tickets 07 & 08) */}
           <div className="min-w-0 lg:h-full">
             <ProfileStampsSection
               currentUser={user}
               isOwnProfile={isOwnProfile}
+              key={memberKey}
               member={activeMember}
+              onOpenProfile={onOpenProfile}
             />
           </div>
 

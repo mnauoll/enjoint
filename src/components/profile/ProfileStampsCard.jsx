@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import StampArtwork from "./StampArtwork";
 
 export default function ProfileStampsCard({
@@ -56,7 +57,7 @@ export default function ProfileStampsCard({
                     <button
                       className="mt-2 max-w-full cursor-pointer truncate text-[11px] font-semibold text-[#262626] transition hover:text-[#A12661] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:text-[#D4D4DF] dark:hover:text-[#F472B6]"
                       onClick={() => onGiverClick(stamp)}
-                      title={attribution}
+                      title={`View ${stamp.giverUsername}'s profile`}
                       type="button"
                     >
                       {attribution}
@@ -100,14 +101,21 @@ export default function ProfileStampsCard({
           <button
             className={
               hasGiven
-                ? "inline-flex h-10 w-full cursor-default items-center justify-center rounded-full border border-[#E5E7EB] bg-[#F7F7F9] px-5 text-[13px] font-semibold text-[#9CA3AF] dark:border-[#2A2838] dark:bg-[#171620] dark:text-[#6E6F85]"
+                ? "inline-flex h-10 w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#F4F4F6] px-5 text-[13px] font-semibold text-[#6B7280] dark:border-[#2A2838] dark:bg-[#171620] dark:text-[#848699]"
                 : "inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-full border border-[#B5467A] bg-white px-5 text-[13px] font-semibold text-[#A12661] transition hover:bg-[#FDF2F8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-[#6E2F54] dark:bg-[#1B1220] dark:text-[#F472B6] dark:hover:bg-[#2A1526]"
             }
             disabled={hasGiven || !onGiveStamp}
             onClick={onGiveStamp}
             type="button"
           >
-            {hasGiven ? "Stamp given" : "+ Give a Stamp"}
+            {hasGiven ? (
+              <>
+                <Check aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2.5} />
+                <span>Stamp given</span>
+              </>
+            ) : (
+              "+ Give a Stamp"
+            )}
           </button>
         )}
       </div>

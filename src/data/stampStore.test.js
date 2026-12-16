@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { MOCK_PROFILES, resolveMemberProfile } from "./mockProfiles.js";
 import {
   DEFAULT_STAMP_DESIGN,
+  attemptGiveStamp,
   getDemoSeedStampsForMember,
   getPersonalStamp,
   getReceivedStamps,
+  getStampGiverProfileTarget,
   giveStamp,
   hasGivenStamp,
   normalizeStampDesign,
   savePersonalStamp,
+  savePersonalStampAndGive,
   subscribeToStamps,
 } from "./stampStore.js";
 
@@ -291,5 +295,198 @@ describe("stampStore received Stamps and dynamic re-rendering", () => {
     const unsubscribe = subscribeToStamps(() => {});
     assert.equal(typeof unsubscribe, "function");
     assert.doesNotThrow(() => unsubscribe());
+  });
+});
+
+describe("stampStore giving workflow (Ticket 08)", () => {
+  it("requires a personal Stamp before giving, then gives immediately once saved and enforces at-most-once per recipient", () => {
+    const storage = createMemoryStorage();
+
+    // Without a personal Stamp yet, attempting to give signals needs-personal-stamp and writes nothing.
+    const needsCreate = attemptGiveStamp(
+      {
+        giverKey: "alex",
+        giverUsername: "Alex Morgan",
+        recipientKey: "JC82M24N7P9Q2",
+      },
+      storage,
+    );
+    assert.deepEqual(needsCreate, { ok: false, reason: "needs-personal-stamp" });
+    assert.equal(hasGivenStamp("alex", "JC82M24N7P9Q2", [], storage), false);
+    assert.deepEqual(getReceivedStamps("JC82M24N7P9Q2", [], storage), []);
+
+    // Once Alex has a personal Stamp saved, attemptGiveStamp immediately persists it.
+    savePersonalStamp(
+      "alex",
+      {
+        iconId: "icon-park-outline-sparkles",
+        bgColor: "#FFF0D9",
+        iconColor: "#FF813E",
+        borderColor: "#FF813E",
+      },
+      storage,
+    );
+
+    const firstGive = attemptGiveStamp(
+      {
+        giverKey: "alex",
+        giverUsername: "Alex Morgan",
+        recipientKey: "JC82M24N7P9Q2",
+      },
+      storage,
+    );
+    assert.equal(firstGive.ok, true);
+    assert.equal(firstGive.stamp.giverKey, "alex");
+    assert.equal(firstGive.stamp.giverHandle, "alexmorgan");
+    assert.equal(hasGivenStamp("alex", "JC82M24N7P9Q2", [], storage), true);
+
+    // Non-revocable at-most-once per recipient: repeating for Jane fails.
+    const duplicate = attemptGiveStamp(
+      {
+        giverKey: "alex",
+        giverUsername: "Alex Morgan",
+        recipientKey: "JC82M24N7P9Q2",
+      },
+      storage,
+    );
+    assert.deepEqual(duplicate, { ok: false, reason: "already-given" });
+
+    // Stamping a different recipient (Floyd) still succeeds independently.
+    const giveToFloyd = attemptGiveStamp(
+      {
+        giverKey: "alex",
+        giverUsername: "Alex Morgan",
+        recipientKey: "FM64R8T2V5W9",
+      },
+      storage,
+    );
+    assert.equal(giveToFloyd.ok, true);
+    assert.equal(hasGivenStamp("alex", "FM64R8T2V5W9", [], storage), true);
+
+    // Self-stamping is blocked even before checking personal Stamp.
+    assert.deepEqual(
+      attemptGiveStamp(
+        {
+          giverKey: "new-user",
+          giverUsername: "New User",
+          recipientKey: "new-user",
+        },
+        storage,
+      ),
+      { ok: false, reason: "self" },
+    );
+  });
+
+  it("completes pending-create-then-give on save and re-resolves already-given Stamps after a later edit", () => {
+    const storage = createMemoryStorage();
+    const initialDesign = {
+      iconId: "icon-park-outline-blossom",
+      bgColor: "#FDEAE9",
+      iconColor: "#A8245B",
+      borderColor: "#A8245B",
+    };
+
+    // Pending create-then-give saves the personal Stamp and immediately gives it to Jane.
+    const completed = savePersonalStampAndGive(
+      {
+        giverKey: "alex",
+        giverUsername: "Alex Morgan",
+        recipientKey: "JC82M24N7P9Q2",
+        design: initialDesign,
+      },
+      storage,
+    );
+
+    assert.equal(completed.ok, true);
+    assert.equal(completed.personalStamp.iconId, "icon-park-outline-blossom");
+    assert.deepEqual(completed.stamp.design, initialDesign);
+    assert.equal(hasGivenStamp("alex", "JC82M24N7P9Q2", [], storage), true);
+
+    const receivedBeforeEdit = getReceivedStamps("JC82M24N7P9Q2", [], storage);
+    assert.equal(receivedBeforeEdit.length, 1);
+    assert.deepEqual(receivedBeforeEdit[0].design, initialDesign);
+
+    // Later, Alex edits their personal Stamp -> Jane's Stamps card & Stamp History update live.
+    const updatedDesign = {
+      iconId: "icon-park-outline-planet",
+      bgColor: "#3B62C6",
+      iconColor: "#FF813E",
+      borderColor: "#FF813E",
+    };
+    savePersonalStamp("alex", updatedDesign, storage);
+
+    const receivedAfterEdit = getReceivedStamps("JC82M24N7P9Q2", [], storage);
+    assert.equal(receivedAfterEdit.length, 1);
+    assert.deepEqual(receivedAfterEdit[0].design, updatedDesign);
+  });
+
+  it("maps every received Stamp giver to a Profile target resolving own, pre-seeded mock, and fallback Profiles", () => {
+    const storage = createMemoryStorage();
+    const currentUser = {
+      id: 42,
+      friendId: "AM42USER",
+      username: "Alex Morgan",
+    };
+
+    assert.equal(getStampGiverProfileTarget(null), null);
+    assert.equal(getStampGiverProfileTarget({}), null);
+
+    // 1. Signed-in member gives a Stamp to Jane -> clicking their own giver link opens own Profile.
+    const given = savePersonalStampAndGive(
+      {
+        giverKey: currentUser.friendId,
+        giverUsername: currentUser.username,
+        recipientKey: "JC82M24N7P9Q2",
+        design: DEFAULT_STAMP_DESIGN,
+      },
+      storage,
+    );
+    const ownTarget = getStampGiverProfileTarget(given.stamp);
+    assert.deepEqual(ownTarget, {
+      friendId: "AM42USER",
+      username: "Alex Morgan",
+      handle: "alexmorgan",
+    });
+    const ownResolved = resolveMemberProfile(ownTarget, currentUser);
+    assert.equal(ownResolved.isOwnProfile, true);
+    assert.equal(ownResolved.username, "Alex Morgan");
+
+    // 2. Pre-seeded mock profiles from Jane's receivedStamps (ennagraffles, fillipmocap, michalbojchkin).
+    const jane = MOCK_PROFILES.find((profile) => profile.id === "JC82M24N7P9Q2");
+    const janeStamps = getReceivedStamps(jane.id, jane.receivedStamps, storage);
+    for (const handle of ["ennagraffles", "fillipmocap", "michalbojchkin"]) {
+      const receipt = janeStamps.find((stamp) => stamp.giverHandle === handle);
+      assert.ok(receipt, `Expected stamp from ${handle}`);
+      const resolved = resolveMemberProfile(
+        getStampGiverProfileTarget(receipt),
+        currentUser,
+      );
+      assert.equal(resolved.isOwnProfile, false);
+      assert.equal(resolved.isMockProfile, true);
+      assert.equal(resolved.username, handle);
+    }
+
+    // 3. Demo seed stamps (used on own Profile) resolve mock profiles AND graceful fallbacks.
+    const demoStamps = getReceivedStamps(
+      currentUser.friendId,
+      getDemoSeedStampsForMember(currentUser),
+      storage,
+    );
+    const demoEnna = demoStamps.find((stamp) => stamp.giverHandle === "ennagraffles");
+    const resolvedDemoEnna = resolveMemberProfile(
+      getStampGiverProfileTarget(demoEnna),
+      currentUser,
+    );
+    assert.equal(resolvedDemoEnna.isMockProfile, true);
+    assert.equal(resolvedDemoEnna.id, "EG41K92M3N7P1");
+
+    const demoMarcus = demoStamps.find((stamp) => stamp.giverHandle === "marcuslee");
+    const resolvedMarcus = resolveMemberProfile(
+      getStampGiverProfileTarget(demoMarcus),
+      currentUser,
+    );
+    assert.equal(resolvedMarcus.isOwnProfile, false);
+    assert.equal(resolvedMarcus.isMockProfile, false);
+    assert.equal(resolvedMarcus.username, "Marcus Lee");
   });
 });
