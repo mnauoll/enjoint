@@ -849,7 +849,7 @@ export default function AppHeader({
           onClick={() => (onOpenOwnProfile ? onOpenOwnProfile() : onTabChange?.('Profile'))}
           className={`flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-white font-sans text-xs font-bold text-[#262626] shadow-md transition hover:ring-2 hover:ring-[#FF7FC0]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-[#FF7FC0]/40 dark:bg-[#2A1E2A] dark:text-[#FF7FC0] max-[640px]:h-[30px] max-[640px]:w-[30px] ${
             activeTab === 'Profile'
-              ? 'ring-2 ring-[#FF7FC0] ring-offset-2 ring-offset-[#121414]'
+              ? 'ring-2 ring-[#FF7FC0] ring-offset-2 ring-offset-white dark:ring-offset-[#121414]'
               : ''
           }`}
         >

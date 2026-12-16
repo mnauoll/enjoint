@@ -1,9 +1,11 @@
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import StampArtwork from "./StampArtwork";
 
 export default function StampHistoryModal({
   isOpen,
+  isOwnProfile = true,
   receivedStamps = [],
   hasPersonalStamp = false,
   onClose,
@@ -17,20 +19,25 @@ export default function StampHistoryModal({
         onClose?.();
       }
     };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === "undefined") return null;
 
   const totalCount = receivedStamps.length;
   const countLabel = `${totalCount} positive ${totalCount === 1 ? "stamp" : "stamps"}`;
 
-  return (
+  return createPortal(
     <div
       aria-labelledby="stamp-history-title"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F0F14]/55 p-4 backdrop-blur-[2px] dark:bg-black/72"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0F0F14]/55 p-4 backdrop-blur-[2px] dark:bg-black/72"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose?.();
@@ -100,7 +107,9 @@ export default function StampHistoryModal({
                 No stamps received yet.
               </p>
               <p className="mt-1 text-[13px] text-[#777777] dark:text-[#848699]">
-                When members leave you a positive stamp, it will appear right here.
+                {isOwnProfile
+                  ? "When members leave you a positive stamp, it will appear right here."
+                  : "Be the first to leave a stamp."}
               </p>
             </div>
           )}
@@ -112,7 +121,7 @@ export default function StampHistoryModal({
               Make it personal.
             </h3>
             <p className="mt-0.5 text-[13px] text-[#6B7280] dark:text-[#9CA3AF]">
-              Create a positive badge that feels like you.
+              Create a positive stamp that feels like you.
             </p>
           </div>
 
@@ -125,6 +134,7 @@ export default function StampHistoryModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

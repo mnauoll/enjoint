@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { STAMP_ICONS } from "../../data/stampIcons";
 import {
@@ -8,6 +9,14 @@ import {
 import StampArtwork from "./StampArtwork";
 import StampColorPickerCard from "./StampColorPickerCard";
 import StampIcon from "./StampIcon";
+
+function getGridColumnCount(gridEl) {
+  if (!gridEl || typeof window === "undefined") return 11;
+  const template = window.getComputedStyle(gridEl).gridTemplateColumns;
+  if (!template) return 11;
+  const count = template.trim().split(/\s+/).filter(Boolean).length;
+  return count > 0 ? count : 11;
+}
 
 function CreateCustomStampDialog({
   initialStamp,
@@ -21,6 +30,8 @@ function CreateCustomStampDialog({
   const [draft, setDraft] = useState(() =>
     normalizeStampDesign(initialStamp, DEFAULT_STAMP_DESIGN),
   );
+  const gridRef = useRef(null);
+  const iconButtonRefs = useRef([]);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -28,20 +39,62 @@ function CreateCustomStampDialog({
         onClose?.();
       }
     };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [onClose]);
+
+  if (typeof document === "undefined") return null;
+
+  const selectedIconIndex = Math.max(
+    0,
+    STAMP_ICONS.findIndex((icon) => icon.id === draft.iconId),
+  );
+
+  const handleIconKeyDown = (event, index) => {
+    const total = STAMP_ICONS.length;
+    if (total === 0) return;
+
+    let nextIndex = -1;
+    if (event.key === "ArrowRight") {
+      nextIndex = (index + 1) % total;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + total) % total;
+    } else if (event.key === "ArrowDown") {
+      const cols = getGridColumnCount(gridRef.current);
+      nextIndex = Math.min(total - 1, index + cols);
+    } else if (event.key === "ArrowUp") {
+      const cols = getGridColumnCount(gridRef.current);
+      nextIndex = Math.max(0, index - cols);
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = total - 1;
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    const nextIcon = STAMP_ICONS[nextIndex];
+    if (!nextIcon) return;
+    setDraft((current) => ({ ...current, iconId: nextIcon.id }));
+    iconButtonRefs.current[nextIndex]?.focus();
+  };
 
   const handleSubmit = (event) => {
     event.preventDefault();
     onSave?.(draft);
   };
 
-  return (
+  return createPortal(
     <div
       aria-labelledby="create-custom-stamp-title"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F0F14]/55 p-4 backdrop-blur-[2px] dark:bg-black/72"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0F0F14]/55 p-4 backdrop-blur-[2px] dark:bg-black/72"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose?.();
@@ -101,10 +154,11 @@ function CreateCustomStampDialog({
               <div
                 aria-label="Stamp icons"
                 className="grid grid-cols-5 gap-x-[7px] gap-y-2 sm:grid-cols-8 lg:grid-cols-11"
+                ref={gridRef}
                 role="radiogroup"
               >
-                {STAMP_ICONS.map((icon) => {
-                  const isSelected = draft.iconId === icon.id;
+                {STAMP_ICONS.map((icon, index) => {
+                  const isSelected = index === selectedIconIndex;
                   return (
                     <button
                       aria-checked={isSelected}
@@ -118,7 +172,12 @@ function CreateCustomStampDialog({
                       onClick={() =>
                         setDraft((current) => ({ ...current, iconId: icon.id }))
                       }
+                      onKeyDown={(event) => handleIconKeyDown(event, index)}
+                      ref={(node) => {
+                        iconButtonRefs.current[index] = node;
+                      }}
                       role="radio"
+                      tabIndex={isSelected ? 0 : -1}
                       title={icon.label}
                       type="button"
                     >
@@ -183,7 +242,8 @@ function CreateCustomStampDialog({
           </button>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -1,3 +1,10 @@
+import { DEFAULT_CANVAS_COLOR } from "./profilePresets.js";
+
+export function clamp(value, min, max) {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(Math.max(value, min), max);
+}
+
 export function parseHexInput(input) {
   if (typeof input !== "string") return null;
   const cleaned = input.trim().replace(/^#/, "");
@@ -11,8 +18,19 @@ export function parseHexInput(input) {
   return null;
 }
 
+export function normalizeHex(input, fallback = DEFAULT_CANVAS_COLOR) {
+  return parseHexInput(input) ?? fallback;
+}
+
+export function normalizeHexColor(input, fallback = DEFAULT_CANVAS_COLOR) {
+  if (typeof input !== "string" || !input.trim().startsWith("#")) {
+    return fallback;
+  }
+  return parseHexInput(input) ?? fallback;
+}
+
 export function hexToRgb(hex) {
-  const normalized = parseHexInput(hex) || "#000000";
+  const normalized = normalizeHex(hex, "#000000");
   const value = normalized.slice(1);
   return {
     r: Number.parseInt(value.slice(0, 2), 16),
@@ -22,18 +40,19 @@ export function hexToRgb(hex) {
 }
 
 export function rgbToHex(r, g, b) {
-  const toHex = (channel) =>
-    Math.max(0, Math.min(255, Math.round(channel)))
+  const toByte = (channel) =>
+    Math.round(clamp(channel, 0, 255))
       .toString(16)
       .padStart(2, "0")
       .toUpperCase();
-  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  return `#${toByte(r)}${toByte(g)}${toByte(b)}`;
 }
 
 export function rgbToHsv(r, g, b) {
-  const rn = r / 255;
-  const gn = g / 255;
-  const bn = b / 255;
+  const rn = clamp(r, 0, 255) / 255;
+  const gn = clamp(g, 0, 255) / 255;
+  const bn = clamp(b, 0, 255) / 255;
+
   const max = Math.max(rn, gn, bn);
   const min = Math.min(rn, gn, bn);
   const delta = max - min;
@@ -47,46 +66,52 @@ export function rgbToHsv(r, g, b) {
     } else {
       h = 60 * ((rn - gn) / delta + 4);
     }
+    if (h < 0) h += 360;
   }
-  if (h < 0) h += 360;
 
-  const s = max === 0 ? 0 : (delta / max) * 100;
-  const v = max * 100;
+  const s = max === 0 ? 0 : delta / max;
+  const v = max;
 
   return { h, s, v };
 }
 
 export function hsvToRgb(h, s, v) {
-  const hue = ((h % 360) + 360) % 360;
-  const sat = Math.max(0, Math.min(100, s)) / 100;
-  const val = Math.max(0, Math.min(100, v)) / 100;
+  const hue = (((Number.isFinite(h) ? h : 0) % 360) + 360) % 360;
+  const sat = clamp(s, 0, 1);
+  const val = clamp(v, 0, 1);
 
   const c = val * sat;
   const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
   const m = val - c;
 
-  let r1 = 0;
-  let g1 = 0;
-  let b1 = 0;
+  let rp = 0;
+  let gp = 0;
+  let bp = 0;
 
   if (hue < 60) {
-    [r1, g1, b1] = [c, x, 0];
+    rp = c;
+    gp = x;
   } else if (hue < 120) {
-    [r1, g1, b1] = [x, c, 0];
+    rp = x;
+    gp = c;
   } else if (hue < 180) {
-    [r1, g1, b1] = [0, c, x];
+    gp = c;
+    bp = x;
   } else if (hue < 240) {
-    [r1, g1, b1] = [0, x, c];
+    gp = x;
+    bp = c;
   } else if (hue < 300) {
-    [r1, g1, b1] = [x, 0, c];
+    rp = x;
+    bp = c;
   } else {
-    [r1, g1, b1] = [c, 0, x];
+    rp = c;
+    bp = x;
   }
 
   return {
-    r: Math.round((r1 + m) * 255),
-    g: Math.round((g1 + m) * 255),
-    b: Math.round((b1 + m) * 255),
+    r: Math.round((rp + m) * 255),
+    g: Math.round((gp + m) * 255),
+    b: Math.round((bp + m) * 255),
   };
 }
 
@@ -98,4 +123,34 @@ export function hexToHsv(hex) {
 export function hsvToHex(h, s, v) {
   const { r, g, b } = hsvToRgb(h, s, v);
   return rgbToHex(r, g, b);
+}
+
+export function pointerToSv(clientX, clientY, rect) {
+  if (!rect || !rect.width || !rect.height) {
+    return { s: 0, v: 1 };
+  }
+  const s = clamp((clientX - rect.left) / rect.width, 0, 1);
+  const v = clamp(1 - (clientY - rect.top) / rect.height, 0, 1);
+  return { s, v };
+}
+
+export function pointerToHue(clientX, rect) {
+  if (!rect || !rect.width) return 0;
+  return clamp(((clientX - rect.left) / rect.width) * 360, 0, 360);
+}
+
+function linearizeChannel(channel) {
+  const srgb = channel / 255;
+  return srgb <= 0.03928
+    ? srgb / 12.92
+    : Math.pow((srgb + 0.055) / 1.055, 2.4);
+}
+
+export function getContrastTextColor(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  const luminance =
+    0.2126 * linearizeChannel(r) +
+    0.7152 * linearizeChannel(g) +
+    0.0722 * linearizeChannel(b);
+  return luminance > 0.36 ? "#18181B" : "#FFFFFF";
 }

@@ -11,6 +11,8 @@ import {
   getProfileCustomizationWithDefaults,
   getProfileHandle,
   getProfileUserKey,
+  hasAppearanceChanges,
+  hasBackendProfileChanges,
   normalizeHexColor,
   normalizeInstagramHandle,
   resetProfileCustomization,
@@ -77,9 +79,13 @@ describe("profileStore persistence and defaults", () => {
     );
 
     assert.deepEqual(savedJane, {
-      banner: "/banners/coffee-in-the-park.png",
-      canvasColor: "#F7EEF2",
-      customAccent: "rose",
+      ok: true,
+      error: "",
+      customization: {
+        banner: "/banners/coffee-in-the-park.png",
+        canvasColor: "#F7EEF2",
+        customAccent: "rose",
+      },
     });
 
     assert.deepEqual(getProfileCustomization(jane, storage), {
@@ -110,8 +116,12 @@ describe("profileStore persistence and defaults", () => {
     );
 
     assert.deepEqual(updated, {
-      banner: "/banners/coffee-in-the-park.png",
-      canvasColor: "#1B2C3D",
+      ok: true,
+      error: "",
+      customization: {
+        banner: "/banners/coffee-in-the-park.png",
+        canvasColor: "#1B2C3D",
+      },
     });
   });
 
@@ -148,12 +158,15 @@ describe("profileStore persistence and defaults", () => {
       },
     );
 
+    const quotaError = Object.assign(new Error("QuotaExceededError"), {
+      name: "QuotaExceededError",
+    });
     const throwingStorage = {
       getItem() {
         throw new Error("Storage unavailable");
       },
       setItem() {
-        throw new Error("Quota exceeded");
+        throw quotaError;
       },
       removeItem() {
         throw new Error("Storage unavailable");
@@ -167,17 +180,17 @@ describe("profileStore persistence and defaults", () => {
         canvasColor: DEFAULT_CANVAS_COLOR,
       },
     );
-    assert.deepEqual(
-      saveProfileCustomization(
-        { username: "jane" },
-        { canvasColor: "not-a-color", banner: "  " },
-        throwingStorage,
-      ),
-      {
-        banner: DEFAULT_BANNER_URL,
-        canvasColor: DEFAULT_CANVAS_COLOR,
-      },
+    const failedSave = saveProfileCustomization(
+      { username: "jane" },
+      { canvasColor: "not-a-color", banner: "  " },
+      throwingStorage,
     );
+    assert.equal(failedSave.ok, false);
+    assert.match(failedSave.error, /storage is full/i);
+    assert.deepEqual(failedSave.customization, {
+      banner: DEFAULT_BANNER_URL,
+      canvasColor: DEFAULT_CANVAS_COLOR,
+    });
     assert.deepEqual(
       resetProfileCustomization({ username: "jane" }, throwingStorage),
       {
@@ -210,6 +223,51 @@ describe("profileStore persistence and defaults", () => {
         banner: DEFAULT_BANNER_URL,
         canvasColor: "#112233",
       },
+    );
+  });
+
+  it("detects appearance-only vs backend profile edits accurately", () => {
+    const savedProfile = {
+      username: "Alex",
+      age: "",
+      gender: "Other",
+      description: "",
+      interests: ["music", "run", "art", "traveling"],
+      instagram: "",
+      instagramConnected: false,
+      photo: "",
+    };
+    const savedAppearance = {
+      banner: DEFAULT_BANNER_URL,
+      canvasColor: DEFAULT_CANVAS_COLOR,
+    };
+
+    assert.equal(
+      hasAppearanceChanges(
+        { banner: "/banners/coffee-in-the-park.png", canvasColor: DEFAULT_CANVAS_COLOR },
+        savedAppearance,
+      ),
+      true,
+    );
+    assert.equal(
+      hasAppearanceChanges(
+        { banner: DEFAULT_BANNER_URL, canvasColor: DEFAULT_CANVAS_COLOR.toLowerCase() },
+        savedAppearance,
+      ),
+      false,
+    );
+    assert.equal(hasBackendProfileChanges(savedProfile, savedProfile, ""), false);
+    assert.equal(
+      hasBackendProfileChanges(
+        { ...savedProfile, description: "New bio" },
+        savedProfile,
+        "",
+      ),
+      true,
+    );
+    assert.equal(
+      hasBackendProfileChanges(savedProfile, savedProfile, "data:image/png;base64,abc"),
+      true,
     );
   });
 

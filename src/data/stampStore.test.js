@@ -466,19 +466,29 @@ describe("stampStore giving workflow (Ticket 08)", () => {
       assert.equal(resolved.username, handle);
     }
 
-    // 3. Demo seed stamps (used on own Profile) resolve mock profiles AND graceful fallbacks.
+    // 3. Demo seed stamps align giverKey with MOCK_PROFILES friendIds AND resolve fallbacks.
     const demoStamps = getReceivedStamps(
       currentUser.friendId,
       getDemoSeedStampsForMember(currentUser),
       storage,
     );
     const demoEnna = demoStamps.find((stamp) => stamp.giverHandle === "ennagraffles");
+    assert.equal(demoEnna.giverKey, "EG41K92M3N7P1");
+    assert.equal(demoEnna.giverUsername, "ennagraffles");
     const resolvedDemoEnna = resolveMemberProfile(
       getStampGiverProfileTarget(demoEnna),
       currentUser,
     );
     assert.equal(resolvedDemoEnna.isMockProfile, true);
     assert.equal(resolvedDemoEnna.id, "EG41K92M3N7P1");
+
+    const demoFillip = demoStamps.find((stamp) => stamp.giverHandle === "fillipmocap");
+    assert.equal(demoFillip.giverKey, "FM72P84Q6R1S5");
+    const demoMichal = demoStamps.find((stamp) => stamp.giverHandle === "michalbojchkin");
+    assert.equal(demoMichal.giverKey, "MB58T31V9W4X2");
+
+    // Empty seedStamps stays empty (live users & empty mock profiles are never injected with demo stamps).
+    assert.deepEqual(getReceivedStamps(currentUser.friendId, [], storage), []);
 
     const demoMarcus = demoStamps.find((stamp) => stamp.giverHandle === "marcuslee");
     const resolvedMarcus = resolveMemberProfile(

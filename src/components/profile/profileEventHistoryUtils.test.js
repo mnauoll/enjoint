@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { resolveMemberProfile } from "../../data/mockProfiles.js";
 import {
   adaptHistoryEvent,
   formatEventHistory,
@@ -177,6 +178,20 @@ describe("formatEventHistory", () => {
     assert.deepEqual(formatEventHistory(null), []);
     assert.deepEqual(formatEventHistory(undefined), []);
     assert.deepEqual(formatEventHistory([]), []);
+  });
+
+  it("resolves Created vs Joined roles cleanly for pre-seeded mock profiles", () => {
+    const floyd = resolveMemberProfile("Floyd Miles", null);
+    const formatted = formatEventHistory(floyd.eventHistory, {
+      memberUsername: floyd.username,
+    });
+    assert.deepEqual(
+      formatted.map((event) => ({ title: event.title, roleLabel: event.roleLabel })),
+      [
+        { title: "Evening Walk Center", roleLabel: "Joined" },
+        { title: "Coffee & conversations", roleLabel: "Created" },
+      ],
+    );
   });
 });
 

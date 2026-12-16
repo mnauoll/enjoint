@@ -1,3 +1,4 @@
+import { normalizeHexColor } from "./colorUtils.js";
 import {
   DEFAULT_BANNER_URL,
   DEFAULT_CANVAS_COLOR,
@@ -58,20 +59,7 @@ export function getDefaultProfileCustomization() {
   };
 }
 
-export function normalizeHexColor(color, fallback = DEFAULT_CANVAS_COLOR) {
-  if (typeof color !== "string") return fallback;
-  const trimmed = color.trim();
-  const shortMatch = /^#([0-9a-fA-F]{3})$/.exec(trimmed);
-  if (shortMatch) {
-    const [r, g, b] = shortMatch[1].toUpperCase();
-    return `#${r}${r}${g}${g}${b}${b}`;
-  }
-  const fullMatch = /^#([0-9a-fA-F]{6})$/.exec(trimmed);
-  if (fullMatch) {
-    return `#${fullMatch[1].toUpperCase()}`;
-  }
-  return fallback;
-}
+export { normalizeHexColor };
 
 export function normalizeInstagramHandle(handle) {
   if (typeof handle !== "string") return "";
@@ -160,6 +148,48 @@ export function getProfileCustomizationWithDefaults(
   }
 }
 
+function isQuotaExceededError(error) {
+  return (
+    error?.name === "QuotaExceededError" ||
+    error?.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+    error?.code === 22 ||
+    error?.code === 1014 ||
+    /quota/i.test(String(error?.message || ""))
+  );
+}
+
+export function hasAppearanceChanges(currentAppearance, savedAppearance) {
+  return (
+    (currentAppearance?.banner || "") !== (savedAppearance?.banner || "") ||
+    normalizeHexColor(currentAppearance?.canvasColor, DEFAULT_CANVAS_COLOR) !==
+      normalizeHexColor(savedAppearance?.canvasColor, DEFAULT_CANVAS_COLOR)
+  );
+}
+
+export function hasBackendProfileChanges(profile, savedProfile, profilePhoto) {
+  const currentInterests = Array.isArray(profile?.interests)
+    ? profile.interests
+    : [];
+  const savedInterests = Array.isArray(savedProfile?.interests)
+    ? savedProfile.interests
+    : [];
+  const interestsChanged =
+    currentInterests.length !== savedInterests.length ||
+    currentInterests.some((interest, index) => interest !== savedInterests[index]);
+
+  return (
+    (profile?.username || "") !== (savedProfile?.username || "") ||
+    String(profile?.age ?? "") !== String(savedProfile?.age ?? "") ||
+    (profile?.gender || "") !== (savedProfile?.gender || "") ||
+    (profile?.description || "") !== (savedProfile?.description || "") ||
+    interestsChanged ||
+    (profile?.instagram || "") !== (savedProfile?.instagram || "") ||
+    Boolean(profile?.instagramConnected) !==
+      Boolean(savedProfile?.instagramConnected) ||
+    (profilePhoto || "") !== (savedProfile?.photo || "")
+  );
+}
+
 export function saveProfileCustomization(userOrKey, patch, storage) {
   const userKey = getProfileUserKey(userOrKey);
   const current = getProfileCustomization(userKey, storage);
@@ -172,13 +202,23 @@ export function saveProfileCustomization(userOrKey, patch, storage) {
   if (resolvedStorage) {
     try {
       resolvedStorage.setItem(storageKeyFor(userKey), JSON.stringify(next));
-    } catch {
-      // Ignore storage quota / private-mode errors and return normalized state.
+    } catch (error) {
+      return {
+        ok: false,
+        customization: next,
+        error: isQuotaExceededError(error)
+          ? "Browser storage is full. Try choosing a smaller banner image or a preset banner."
+          : "Could not save profile appearance in this browser.",
+      };
     }
   }
 
   notifyProfileChanged(userKey);
-  return next;
+  return {
+    ok: true,
+    customization: next,
+    error: "",
+  };
 }
 
 export const updateProfileCustomization = saveProfileCustomization;

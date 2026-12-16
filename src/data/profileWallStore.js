@@ -50,29 +50,79 @@ function normalizeIsoTimestamp(value, fallbackIso) {
   return fallbackIso || new Date().toISOString();
 }
 
+const SKIN_TONE_MODIFIERS_REGEX = /[\u{1F3FB}-\u{1F3FF}]/gu;
+
+function resolveWallReactionEmoji(rawEmoji) {
+  if (typeof rawEmoji !== "string") return "";
+  const stripped = rawEmoji.trim().replace(SKIN_TONE_MODIFIERS_REGEX, "");
+  if (WALL_REACTION_EMOJIS.includes(stripped)) return stripped;
+  const withoutVariation = stripped.replace(/\uFE0F/g, "");
+  return (
+    WALL_REACTION_EMOJIS.find(
+      (candidate) => candidate.replace(/\uFE0F/g, "") === withoutVariation,
+    ) || ""
+  );
+}
+
+function appendUniqueActors(normalized, emoji, actors) {
+  const existing = Array.isArray(normalized[emoji]) ? normalized[emoji] : [];
+  const merged = [
+    ...new Set([
+      ...existing,
+      ...actors
+        .map((actor) =>
+          actor === null || actor === undefined ? "" : String(actor).trim(),
+        )
+        .filter(Boolean),
+    ]),
+  ];
+  if (merged.length > 0) {
+    normalized[emoji] = merged;
+  }
+}
+
 function normalizeReactions(rawReactions) {
-  if (!rawReactions || typeof rawReactions !== "object" || Array.isArray(rawReactions)) {
+  if (!rawReactions || typeof rawReactions !== "object") {
     return {};
   }
+
   const normalized = {};
-  for (const [emoji, value] of Object.entries(rawReactions)) {
-    if (!WALL_REACTION_EMOJIS.includes(emoji)) continue;
-    if (Array.isArray(value)) {
-      const uniqueActors = [
-        ...new Set(
-          value
-            .map((actor) => (actor === null || actor === undefined ? "" : String(actor).trim()))
-            .filter(Boolean),
-        ),
-      ];
-      if (uniqueActors.length > 0) {
-        normalized[emoji] = uniqueActors;
+
+  if (Array.isArray(rawReactions)) {
+    for (const entry of rawReactions) {
+      if (!entry || typeof entry !== "object") continue;
+      const emoji = resolveWallReactionEmoji(entry.emoji);
+      if (!emoji) continue;
+      if (Array.isArray(entry.actors)) {
+        appendUniqueActors(normalized, emoji, entry.actors);
+      } else if (
+        typeof entry.count === "number" &&
+        Number.isInteger(entry.count) &&
+        entry.count > 0
+      ) {
+        const start = normalized[emoji]?.length || 0;
+        const synthetic = Array.from(
+          { length: entry.count },
+          (_, index) => `seed-reactor-${emoji}-${start + index + 1}`,
+        );
+        appendUniqueActors(normalized, emoji, synthetic);
       }
+    }
+    return normalized;
+  }
+
+  for (const [rawEmoji, value] of Object.entries(rawReactions)) {
+    const emoji = resolveWallReactionEmoji(rawEmoji);
+    if (!emoji) continue;
+    if (Array.isArray(value)) {
+      appendUniqueActors(normalized, emoji, value);
     } else if (typeof value === "number" && Number.isInteger(value) && value > 0) {
-      normalized[emoji] = Array.from(
+      const start = normalized[emoji]?.length || 0;
+      const synthetic = Array.from(
         { length: value },
-        (_, index) => `seed-reactor-${emoji}-${index + 1}`,
+        (_, index) => `seed-reactor-${emoji}-${start + index + 1}`,
       );
+      appendUniqueActors(normalized, emoji, synthetic);
     }
   }
   return normalized;
@@ -186,18 +236,34 @@ function normalizePostList(list) {
   return list.map((item, index) => normalizePost(item, index)).filter(Boolean);
 }
 
+function isQuotaExceededError(error) {
+  return (
+    error?.name === "QuotaExceededError" ||
+    error?.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+    error?.code === 22 ||
+    error?.code === 1014 ||
+    /quota/i.test(String(error?.message || ""))
+  );
+}
+
 function persistPosts(profileKey, posts, storage) {
   const key = getProfileUserKey(profileKey);
   const resolvedStorage = resolveStorage(storage);
   if (resolvedStorage) {
     try {
       resolvedStorage.setItem(storageKeyFor(key), JSON.stringify(posts));
-    } catch {
-      // Ignore storage quota or private-mode errors gracefully.
+    } catch (error) {
+      return {
+        ok: false,
+        posts,
+        error: isQuotaExceededError(error)
+          ? "Browser storage is full. Try removing the photo or deleting older wall comments."
+          : "Could not save changes to the profile wall in this browser.",
+      };
     }
   }
   notifyWallChanged(key);
-  return posts;
+  return { ok: true, posts, error: "" };
 }
 
 export function getWallPosts(profileKey, seedPosts = [], storage) {
@@ -226,7 +292,7 @@ export function addWallPost(
   const current = getWallPosts(profileKey, seedPosts, storage);
   const text = typeof postInput?.text === "string" ? postInput.text.trim() : "";
   const photo = typeof postInput?.photo === "string" ? postInput.photo.trim() : "";
-  if (!text && !photo) return current;
+  if (!text && !photo) return { ok: false, posts: current, error: "" };
 
   const newPost = normalizePost({
     id: postInput?.id || generateId("wall-post"),
@@ -240,7 +306,7 @@ export function addWallPost(
     replies: [],
   });
 
-  if (!newPost) return current;
+  if (!newPost) return { ok: false, posts: current, error: "" };
   return persistPosts(profileKey, [newPost, ...current], storage);
 }
 
@@ -252,10 +318,10 @@ export function addWallReply(
 ) {
   const current = getWallPosts(profileKey, seedPosts, storage);
   const text = typeof replyInput?.text === "string" ? replyInput.text.trim() : "";
-  if (!text || !postId) return current;
+  if (!text || !postId) return { ok: false, posts: current, error: "" };
 
   const targetIndex = current.findIndex((post) => post.id === postId);
-  if (targetIndex === -1) return current;
+  if (targetIndex === -1) return { ok: false, posts: current, error: "" };
 
   const newReply = normalizeReply({
     id: replyInput?.id || generateId("wall-reply"),
@@ -265,7 +331,7 @@ export function addWallReply(
     text,
     createdAt: replyInput?.createdAt || new Date().toISOString(),
   });
-  if (!newReply) return current;
+  if (!newReply) return { ok: false, posts: current, error: "" };
 
   const next = current.map((post, index) =>
     index === targetIndex
@@ -283,36 +349,35 @@ export function toggleWallReaction(
   { seedPosts = [], storage } = {},
 ) {
   const current = getWallPosts(profileKey, seedPosts, storage);
+  const normalizedEmoji = resolveWallReactionEmoji(emoji);
   const normalizedActor =
     typeof actorKey === "string"
       ? actorKey.trim()
       : actorKey && typeof actorKey === "object"
         ? getProfileUserKey(actorKey)
         : "";
-  if (
-    !postId ||
-    !normalizedActor ||
-    !WALL_REACTION_EMOJIS.includes(emoji)
-  ) {
-    return current;
+  if (!postId || !normalizedActor || !normalizedEmoji) {
+    return { ok: false, posts: current, error: "" };
   }
 
   const targetIndex = current.findIndex((post) => post.id === postId);
-  if (targetIndex === -1) return current;
+  if (targetIndex === -1) return { ok: false, posts: current, error: "" };
 
   const next = current.map((post, index) => {
     if (index !== targetIndex) return post;
     const reactions = { ...post.reactions };
-    const existing = Array.isArray(reactions[emoji]) ? reactions[emoji] : [];
+    const existing = Array.isArray(reactions[normalizedEmoji])
+      ? reactions[normalizedEmoji]
+      : [];
     const hasReacted = existing.includes(normalizedActor);
     const updatedActors = hasReacted
       ? existing.filter((actor) => actor !== normalizedActor)
       : [...existing, normalizedActor];
 
     if (updatedActors.length > 0) {
-      reactions[emoji] = updatedActors;
+      reactions[normalizedEmoji] = updatedActors;
     } else {
-      delete reactions[emoji];
+      delete reactions[normalizedEmoji];
     }
     return { ...post, reactions };
   });
@@ -345,7 +410,7 @@ export function deleteWallPost(
   const current = getWallPosts(profileKey, seedPosts, storage);
   const target = current.find((post) => post.id === postId);
   if (!target || !canDeleteWallItem(target, actorKey, isProfileOwner)) {
-    return current;
+    return { ok: false, posts: current, error: "" };
   }
   const next = current.filter((post) => post.id !== postId);
   return persistPosts(profileKey, next, storage);
@@ -359,12 +424,12 @@ export function deleteWallReply(
 ) {
   const current = getWallPosts(profileKey, seedPosts, storage);
   const postIndex = current.findIndex((post) => post.id === postId);
-  if (postIndex === -1) return current;
+  if (postIndex === -1) return { ok: false, posts: current, error: "" };
 
   const targetPost = current[postIndex];
   const targetReply = targetPost.replies.find((reply) => reply.id === replyId);
   if (!targetReply || !canDeleteWallItem(targetReply, actorKey, isProfileOwner)) {
-    return current;
+    return { ok: false, posts: current, error: "" };
   }
 
   const next = current.map((post, index) =>

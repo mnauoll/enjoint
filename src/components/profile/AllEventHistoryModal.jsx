@@ -95,7 +95,7 @@ export default function AllEventHistoryModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(15,15,20,0.55)] p-4 backdrop-blur-[2px] sm:p-6 dark:bg-[rgba(0,0,0,0.72)]"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[rgba(15,15,20,0.55)] p-4 backdrop-blur-[2px] sm:p-6 dark:bg-[rgba(0,0,0,0.72)]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose?.();

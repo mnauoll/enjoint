@@ -26,6 +26,8 @@ import {
 import {
   getProfileCustomization,
   getProfileUserKey,
+  hasAppearanceChanges,
+  hasBackendProfileChanges,
   saveProfileCustomization,
 } from "../data/profileStore";
 import { addNotification } from "../notifications";
@@ -273,6 +275,39 @@ export default function SettingsPage({
   };
 
   const saveProfile = async () => {
+    const appearanceChanged = hasAppearanceChanges(appearance, savedAppearance);
+    const backendProfileChanged = hasBackendProfileChanges(
+      profile,
+      savedProfile,
+      profilePhoto,
+    );
+
+    if (appearanceChanged && !backendProfileChanged) {
+      const saveResult = saveProfileCustomization(user, {
+        banner: appearance.banner,
+        canvasColor: appearance.canvasColor,
+      });
+      if (!saveResult.ok) {
+        setStatus("");
+        setError(saveResult.error);
+        return;
+      }
+      const nextAppearance = {
+        banner: saveResult.customization.banner,
+        canvasColor: saveResult.customization.canvasColor,
+      };
+      setSavedAppearance(nextAppearance);
+      setAppearance(nextAppearance);
+      setError("");
+      setStatus("Profile appearance saved.");
+      addNotification(user, {
+        kind: "settings",
+        title: "You updated your profile appearance",
+        detail: "Profile banner and canvas color",
+      });
+      return;
+    }
+
     const username = profile.username.trim();
     const age = Number(profile.age);
     const bio = profile.description.trim();
@@ -321,21 +356,30 @@ export default function SettingsPage({
         }),
       });
       const profileToSave = getProfileFromUser(updatedUser);
-      const savedCustomization = saveProfileCustomization(updatedUser, {
-        banner: appearance.banner,
-        canvasColor: appearance.canvasColor,
-      });
-      const nextAppearance = {
-        banner: savedCustomization.banner,
-        canvasColor: savedCustomization.canvasColor,
-      };
       setSavedProfile(profileToSave);
       setProfile(profileToSave);
       setProfilePhoto(profileToSave.photo);
-      setSavedAppearance(nextAppearance);
-      setAppearance(nextAppearance);
       onUserUpdated?.(updatedUser);
       onProfileSaved?.(profileToSave);
+
+      const saveResult = saveProfileCustomization(updatedUser, {
+        banner: appearance.banner,
+        canvasColor: appearance.canvasColor,
+      });
+      if (!saveResult.ok) {
+        setStatus("");
+        setError(
+          `Profile details were saved, but appearance could not be stored: ${saveResult.error}`,
+        );
+        return;
+      }
+
+      const nextAppearance = {
+        banner: saveResult.customization.banner,
+        canvasColor: saveResult.customization.canvasColor,
+      };
+      setSavedAppearance(nextAppearance);
+      setAppearance(nextAppearance);
       setStatus("Profile changes saved to your account.");
       addNotification(updatedUser, {
         kind: "settings",
@@ -774,7 +818,7 @@ export default function SettingsPage({
                     return (
                       <button
                         aria-pressed={selected}
-                        className={`flex h-9 cursor-pointer items-center gap-2 rounded-xl border px-2.5 text-left text-[11px] transition ${
+                        className={`flex h-10 cursor-pointer items-center gap-2.5 rounded-xl border px-3 text-left text-xs transition sm:h-11 ${
                           selected
                             ? "border-[#ff7fc0] bg-[#ff7fc0] font-semibold text-[#24141d] shadow-[0_2px_10px_rgba(255,127,192,0.28)]"
                             : isDark
@@ -791,7 +835,7 @@ export default function SettingsPage({
                         type="button"
                       >
                         <span
-                          className={`flex size-4 shrink-0 items-center justify-center ${
+                          className={`flex size-[18px] shrink-0 items-center justify-center ${
                             selected
                               ? "text-[#24141d]"
                               : isDark
@@ -799,7 +843,7 @@ export default function SettingsPage({
                                 : "text-[#d94d93]"
                           }`}
                         >
-                          <InterestIcon height={14} id={id} width={15} />
+                          <InterestIcon height={17} id={id} width={17} />
                         </span>
                         <span className="truncate">{label}</span>
                       </button>

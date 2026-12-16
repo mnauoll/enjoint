@@ -1,8 +1,5 @@
-import {
-  getProfileHandle,
-  getProfileUserKey,
-  normalizeHexColor,
-} from "./profileStore.js";
+import { normalizeHexColor } from "./colorUtils.js";
+import { getProfileHandle, getProfileUserKey } from "./profileStore.js";
 import {
   DEFAULT_STAMP_ICON_ID,
   resolveStampIconId,
@@ -22,8 +19,8 @@ export const DEFAULT_STAMP_DESIGN = {
 const DEMO_SEED_STAMPS = [
   {
     id: "seed-stamp-1",
-    giverKey: "ennagraffles",
-    giverUsername: "Enna Graffles",
+    giverKey: "EG41K92M3N7P1",
+    giverUsername: "ennagraffles",
     giverHandle: "ennagraffles",
     givenAt: "2026-10-25T18:30:00.000Z",
     fallbackDesign: {
@@ -35,8 +32,8 @@ const DEMO_SEED_STAMPS = [
   },
   {
     id: "seed-stamp-2",
-    giverKey: "fillipmocap",
-    giverUsername: "Fillip Mocap",
+    giverKey: "FM72P84Q6R1S5",
+    giverUsername: "fillipmocap",
     giverHandle: "fillipmocap",
     givenAt: "2026-10-22T15:10:00.000Z",
     fallbackDesign: {
@@ -48,8 +45,8 @@ const DEMO_SEED_STAMPS = [
   },
   {
     id: "seed-stamp-3",
-    giverKey: "michalbojchkin",
-    giverUsername: "Michal Bojchkin",
+    giverKey: "MB58T31V9W4X2",
+    giverUsername: "michalbojchkin",
     giverHandle: "michalbojchkin",
     givenAt: "2026-10-19T12:00:00.000Z",
     fallbackDesign: {

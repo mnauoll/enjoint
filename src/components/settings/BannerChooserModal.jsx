@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowUp, Check, LoaderCircle, X } from "lucide-react";
+import { compressBannerFile } from "../../data/imageCompression";
 import { PRESET_BANNERS } from "../../data/profilePresets";
-import { compressBannerFile } from "../../utils/imageCompression";
 
 export default function BannerChooserModal({
   currentBanner,
@@ -19,8 +20,13 @@ export default function BannerChooserModal({
         onClose();
       }
     };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [isProcessing, onClose]);
 
   const processFile = async (file) => {
@@ -73,11 +79,13 @@ export default function BannerChooserModal({
     setIsDragging(false);
   };
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
       aria-labelledby="banner-chooser-title"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F0F14]/55 p-4 backdrop-blur-[2px] dark:bg-black/72"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0F0F14]/55 p-4 backdrop-blur-[2px] dark:bg-black/72"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !isProcessing) {
           onClose();
@@ -224,6 +232,7 @@ export default function BannerChooserModal({
           </p>
         </footer>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

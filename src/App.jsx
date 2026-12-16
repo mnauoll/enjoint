@@ -404,7 +404,6 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
         <ProfilePage
           eventHistory={myEventGroups.history}
           isDark={isDark}
-          onOpenChat={handleOpenFriendChat}
           onOpenFriendChat={handleOpenFriendChat}
           onOpenOwnProfile={handleOpenOwnProfile}
           onOpenProfile={handleOpenProfile}

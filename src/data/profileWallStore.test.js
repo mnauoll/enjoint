@@ -60,6 +60,41 @@ describe("profileWallStore — seeding and adding posts", () => {
     assert.deepEqual(alexPosts, []);
   });
 
+  it("normalizes both canonical reaction maps and legacy reaction arrays with skin-tone modifiers", () => {
+    const storage = createMemoryStorage();
+    const seedPosts = [
+      {
+        id: "legacy-1",
+        authorKey: "friend-floyd",
+        authorName: "Floyd Miles",
+        text: "Photo walk!",
+        createdAt: "2026-04-01T12:00:00.000Z",
+        reactions: [
+          { emoji: "🔥", count: 4 },
+          { emoji: "🤘🏻", count: 1 },
+          { emoji: "🦄", count: 3 },
+        ],
+        replies: [],
+      },
+      {
+        id: "skin-tone-map",
+        authorKey: "friend-michael",
+        authorName: "Michael Busch",
+        text: "Great coffee!",
+        createdAt: "2026-04-02T12:00:00.000Z",
+        reactions: { "🤘🏽": ["jane"], "👍🏻": ["floyd", "alex"] },
+        replies: [],
+      },
+    ];
+
+    const posts = getWallPosts("jane", seedPosts, storage);
+    assert.equal(posts[0].reactions["🔥"].length, 4);
+    assert.equal(posts[0].reactions["🤘"].length, 1);
+    assert.equal(posts[0].reactions["🦄"], undefined);
+    assert.deepEqual(posts[1].reactions["🤘"], ["jane"]);
+    assert.deepEqual(posts[1].reactions["👍"], ["floyd", "alex"]);
+  });
+
   it("adds text, photo-only, and text+photo posts, persists them, and rejects empty posts", () => {
     const storage = createMemoryStorage();
 
@@ -68,7 +103,8 @@ describe("profileWallStore — seeding and adding posts", () => {
       { authorKey: "me", authorName: "Alex", text: "   ", photo: "" },
       { storage },
     );
-    assert.deepEqual(emptyAttempt, []);
+    assert.equal(emptyAttempt.ok, false);
+    assert.deepEqual(emptyAttempt.posts, []);
     assert.equal(storage.getItem("enjoint-profile-wall:jane"), null);
 
     const afterText = addWallPost(
@@ -81,9 +117,10 @@ describe("profileWallStore — seeding and adding posts", () => {
       },
       { storage },
     );
-    assert.equal(afterText.length, 1);
-    assert.equal(afterText[0].text, "Great meeting you!");
-    assert.equal(afterText[0].photo, "");
+    assert.equal(afterText.ok, true);
+    assert.equal(afterText.posts.length, 1);
+    assert.equal(afterText.posts[0].text, "Great meeting you!");
+    assert.equal(afterText.posts[0].photo, "");
 
     const afterPhotoOnly = addWallPost(
       "jane",
@@ -96,9 +133,10 @@ describe("profileWallStore — seeding and adding posts", () => {
       },
       { storage },
     );
-    assert.equal(afterPhotoOnly.length, 2);
-    assert.equal(afterPhotoOnly[0].photo, "data:image/jpeg;base64,abc123");
-    assert.equal(afterPhotoOnly[1].text, "Great meeting you!");
+    assert.equal(afterPhotoOnly.ok, true);
+    assert.equal(afterPhotoOnly.posts.length, 2);
+    assert.equal(afterPhotoOnly.posts[0].photo, "data:image/jpeg;base64,abc123");
+    assert.equal(afterPhotoOnly.posts[1].text, "Great meeting you!");
 
     // Persisted across reloads without re-seeding
     const reloaded = getWallPosts(
@@ -130,7 +168,8 @@ describe("profileWallStore — replies and emoji reactions", () => {
       { authorKey: "alex", authorName: "Alex", text: "   " },
       { seedPosts, storage },
     );
-    assert.equal(ignored[0].replies.length, 0);
+    assert.equal(ignored.ok, false);
+    assert.equal(ignored.posts[0].replies.length, 0);
 
     const afterFirst = addWallReply(
       "jane",
@@ -157,11 +196,13 @@ describe("profileWallStore — replies and emoji reactions", () => {
       { seedPosts, storage },
     );
 
-    assert.equal(afterFirst[0].replies.length, 1);
-    assert.equal(afterSecond[0].replies.length, 2);
-    assert.equal(afterSecond[0].replies[0].id, "reply-1");
-    assert.equal(afterSecond[0].replies[1].id, "reply-2");
-    assert.equal(afterSecond[0].replies[1].text, "Count me in too");
+    assert.equal(afterFirst.ok, true);
+    assert.equal(afterFirst.posts[0].replies.length, 1);
+    assert.equal(afterSecond.ok, true);
+    assert.equal(afterSecond.posts[0].replies.length, 2);
+    assert.equal(afterSecond.posts[0].replies[0].id, "reply-1");
+    assert.equal(afterSecond.posts[0].replies[1].id, "reply-2");
+    assert.equal(afterSecond.posts[0].replies[1].text, "Count me in too");
   });
 
   it("toggles curated emoji reactions per actorKey and ignores unsupported emojis", () => {
@@ -180,31 +221,33 @@ describe("profileWallStore — replies and emoji reactions", () => {
       seedPosts,
       storage,
     });
-    assert.deepEqual(added[0].reactions["🔥"], ["alex"]);
+    assert.equal(added.ok, true);
+    assert.deepEqual(added.posts[0].reactions["🔥"], ["alex"]);
 
     const secondActor = toggleWallReaction("jane", "post-1", "🔥", "jane", {
       seedPosts,
       storage,
     });
-    assert.deepEqual(secondActor[0].reactions["🔥"], ["alex", "jane"]);
+    assert.deepEqual(secondActor.posts[0].reactions["🔥"], ["alex", "jane"]);
 
     const toggledOff = toggleWallReaction("jane", "post-1", "🔥", "alex", {
       seedPosts,
       storage,
     });
-    assert.deepEqual(toggledOff[0].reactions["🔥"], ["jane"]);
+    assert.deepEqual(toggledOff.posts[0].reactions["🔥"], ["jane"]);
 
     const allRemoved = toggleWallReaction("jane", "post-1", "🔥", "jane", {
       seedPosts,
       storage,
     });
-    assert.equal(allRemoved[0].reactions["🔥"], undefined);
+    assert.equal(allRemoved.posts[0].reactions["🔥"], undefined);
 
     const unknownIgnored = toggleWallReaction("jane", "post-1", "🦄", "alex", {
       seedPosts,
       storage,
     });
-    assert.deepEqual(unknownIgnored[0].reactions, {});
+    assert.equal(unknownIgnored.ok, false);
+    assert.deepEqual(unknownIgnored.posts[0].reactions, {});
   });
 });
 
@@ -240,7 +283,8 @@ describe("profileWallStore — deletion permissions, timestamps, and resilience"
       seedPosts,
       storage,
     });
-    assert.equal(blocked.length, 2);
+    assert.equal(blocked.ok, false);
+    assert.equal(blocked.posts.length, 2);
 
     // Author can delete their own post on someone else's Profile Wall
     const afterAuthorDelete = deleteWallPost("jane", "post-2", {
@@ -249,8 +293,9 @@ describe("profileWallStore — deletion permissions, timestamps, and resilience"
       seedPosts,
       storage,
     });
-    assert.equal(afterAuthorDelete.length, 1);
-    assert.equal(afterAuthorDelete[0].id, "post-1");
+    assert.equal(afterAuthorDelete.ok, true);
+    assert.equal(afterAuthorDelete.posts.length, 1);
+    assert.equal(afterAuthorDelete.posts[0].id, "post-1");
 
     // Profile owner can delete another member's post on their own Profile Wall
     const afterOwnerDelete = deleteWallPost("jane", "post-1", {
@@ -259,7 +304,8 @@ describe("profileWallStore — deletion permissions, timestamps, and resilience"
       seedPosts,
       storage,
     });
-    assert.deepEqual(afterOwnerDelete, []);
+    assert.equal(afterOwnerDelete.ok, true);
+    assert.deepEqual(afterOwnerDelete.posts, []);
 
     // Reloading after deleting all seeded posts stays empty (does NOT re-seed)
     assert.deepEqual(getWallPosts("jane", seedPosts, storage), []);
@@ -300,7 +346,8 @@ describe("profileWallStore — deletion permissions, timestamps, and resilience"
       seedPosts,
       storage,
     });
-    assert.equal(blocked[0].replies.length, 2);
+    assert.equal(blocked.ok, false);
+    assert.equal(blocked.posts[0].replies.length, 2);
 
     // Reply author can delete their own reply
     const afterAuthorDelete = deleteWallReply("jane", "post-1", "reply-1", {
@@ -309,8 +356,9 @@ describe("profileWallStore — deletion permissions, timestamps, and resilience"
       seedPosts,
       storage,
     });
-    assert.equal(afterAuthorDelete[0].replies.length, 1);
-    assert.equal(afterAuthorDelete[0].replies[0].id, "reply-2");
+    assert.equal(afterAuthorDelete.ok, true);
+    assert.equal(afterAuthorDelete.posts[0].replies.length, 1);
+    assert.equal(afterAuthorDelete.posts[0].replies[0].id, "reply-2");
 
     // Profile owner can delete any reply on their own wall
     const afterOwnerDelete = deleteWallReply("jane", "post-1", "reply-2", {
@@ -319,7 +367,8 @@ describe("profileWallStore — deletion permissions, timestamps, and resilience"
       seedPosts,
       storage,
     });
-    assert.deepEqual(afterOwnerDelete[0].replies, []);
+    assert.equal(afterOwnerDelete.ok, true);
+    assert.deepEqual(afterOwnerDelete.posts[0].replies, []);
   });
 
   it("counts total wall comments (posts + replies) and formats relative timestamps", () => {
@@ -354,20 +403,25 @@ describe("profileWallStore — deletion permissions, timestamps, and resilience"
     const seed = [{ id: "s1", authorKey: "m", authorName: "M", text: "Hi" }];
     assert.equal(getWallPosts("jane", seed, corrupted).length, 1);
 
+    const quotaError = Object.assign(new Error("QuotaExceededError"), {
+      name: "QuotaExceededError",
+    });
     const throwingStorage = {
       getItem() {
         throw new Error("Blocked");
       },
       setItem() {
-        throw new Error("QuotaExceeded");
+        throw quotaError;
       },
     };
     const next = addWallPost(
       "jane",
-      { authorKey: "me", authorName: "Alex", text: "Still returns in-memory state" },
+      { authorKey: "me", authorName: "Alex", text: "Reports storage quota error" },
       { storage: throwingStorage },
     );
-    assert.equal(next.length, 1);
+    assert.equal(next.ok, false);
+    assert.match(next.error, /storage is full/i);
+    assert.equal(next.posts.length, 1);
 
     const unsubscribe = subscribeToProfileWall(() => {});
     assert.equal(typeof unsubscribe, "function");
