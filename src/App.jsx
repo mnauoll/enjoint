@@ -254,6 +254,7 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
         lng: event.lng,
         people: getEventCapacity(event),
         womenOnly: Boolean(event.womenOnly),
+        ...(event.photoChanged ? { photo: event.photo ?? null } : {}),
       }),
     });
     const updatedEvent = adaptMapEvent(result);

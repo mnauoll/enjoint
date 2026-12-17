@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   CalendarDays,
   Check,
   Clock3,
+  ImagePlus,
   MapPin,
   MessageCircle,
   Pencil,
@@ -17,13 +18,13 @@ import AppHeader from "../components/AppHeader";
 import ExploreMap from "../components/ExploreMap";
 import EventDateTimeFields from "../components/events/EventDateTimeFields";
 import EventTypeSelect from "../components/events/EventTypeSelect";
+import ImageCropDialog from "../components/events/ImageCropDialog";
 import { POZNAN_CENTER } from "../data/demoEvents";
 import { EVENT_TYPES } from "../data/eventTypes";
 import {
   getEventCapacity,
   getEventLocation,
   getEventParticipantCount,
-  getEventPrice,
   getEventSchedule,
 } from "../components/events/eventUtils";
 import EventParticipantsList from "../components/events/EventParticipantsList";
@@ -62,8 +63,7 @@ function EventSummary({ event, isDark, history = false }) {
       </p>
       <p className={`mt-2 text-[10px] sm:text-xs ${mutedText}`}>
         {participants} {history ? "attendees" : ` / ${getEventCapacity(event)} people`}
-        {" · "}
-        {event.womenOnly ? "Women only" : getEventPrice(event)}
+        {event.womenOnly ? " · Women only" : ""}
         {" · Hosted by "}
         {event.host || (event.createdByUser ? "You" : "Event host")}
       </p>
@@ -120,13 +120,17 @@ function EventEditDialog({ event, error, isDark, isSaving, onClose, onSave }) {
     address: event.address || "",
     category: event.category || event.type || "",
     people: event.people || String(event.maxParticipants || ""),
-    price: event.price || "Free",
     womenOnly: event.womenOnly || false,
     comments: event.comments || "",
     lat: event.lat ?? POZNAN_CENTER[0],
     lng: event.lng ?? POZNAN_CENTER[1],
   });
   const [showMapPicker, setShowMapPicker] = useState(false);
+  const [photo, setPhoto] = useState(event.image || null);
+  const [photoChanged, setPhotoChanged] = useState(false);
+  const [cropSource, setCropSource] = useState(null);
+  const [photoError, setPhotoError] = useState("");
+  const fileInputRef = useRef(null);
   const [isResolvingAddress, setIsResolvingAddress] = useState(false);
   const [locationError, setLocationError] = useState("");
   const inputClass = `w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:border-[#ff7fc0] ${
@@ -134,6 +138,18 @@ function EventEditDialog({ event, error, isDark, isSaving, onClose, onSave }) {
   }`;
 
   const update = (field, value) => setValues((current) => ({ ...current, [field]: value }));
+  const handlePhotoFile = (file) => {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+      setPhotoError("Choose a JPEG, PNG, WebP, or GIF image.");
+      return;
+    }
+    setPhotoError("");
+    const reader = new FileReader();
+    reader.onload = () => setCropSource(reader.result);
+    reader.onerror = () => setPhotoError("The selected image could not be read.");
+    reader.readAsDataURL(file);
+  };
   const handleLocationSelect = async ({ lat, lng }) => {
     setValues((current) => ({
       ...current,
@@ -180,6 +196,7 @@ function EventEditDialog({ event, error, isDark, isSaving, onClose, onSave }) {
             ...values,
             category: values.category,
             maxParticipants: Number.parseInt(values.people, 10) || event.maxParticipants,
+            ...(photoChanged ? { photo, image: photo, photoChanged: true } : {}),
           });
         }}
       >
@@ -188,6 +205,56 @@ function EventEditDialog({ event, error, isDark, isSaving, onClose, onSave }) {
             Could not save event: {error}
           </p>
         )}
+        <div className="grid gap-2 sm:col-span-2">
+          <span className="text-xs font-medium">Event photo</span>
+          <div className="flex flex-wrap items-center gap-3">
+            {photo ? (
+              <img alt="Event" className="h-20 w-36 rounded-xl object-cover" src={photo} />
+            ) : (
+              <div className="flex h-20 w-36 items-center justify-center rounded-xl border border-dashed border-current/25 text-[10px] opacity-60">
+                No photo
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                className="flex h-9 items-center gap-1.5 rounded-full border border-[#ec8ab5]/60 px-3 text-[11px] font-semibold text-[#ad316b] transition hover:bg-[#ff7fc0]/15 dark:text-[#ffabd0]"
+                onClick={() => fileInputRef.current?.click()}
+                type="button"
+              >
+                <ImagePlus size={14} /> {photo ? "Change photo" : "Add photo"}
+              </button>
+              {photo && (
+                <>
+                  <button
+                    className="h-9 rounded-full border border-current/15 px-3 text-[11px] font-semibold"
+                    onClick={() => setCropSource(photo)}
+                    type="button"
+                  >
+                    Adjust crop
+                  </button>
+                  <button
+                    className="h-9 rounded-full border border-current/15 px-3 text-[11px] font-semibold"
+                    onClick={() => { setPhoto(null); setPhotoChanged(true); }}
+                    type="button"
+                  >
+                    Remove
+                  </button>
+                </>
+              )}
+            </div>
+            <input
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              className="hidden"
+              onChange={(changeEvent) => {
+                handlePhotoFile(changeEvent.target.files?.[0]);
+                changeEvent.target.value = "";
+              }}
+              ref={fileInputRef}
+              type="file"
+            />
+          </div>
+          {photoError && <span className="text-[10px] text-red-500">{photoError}</span>}
+        </div>
         <label className="grid gap-1 text-xs font-medium">
           Event name
           <input
@@ -294,6 +361,18 @@ function EventEditDialog({ event, error, isDark, isSaving, onClose, onSave }) {
         </div>
       </form>
     </Dialog>
+    {cropSource && (
+      <ImageCropDialog
+        isDark={isDark}
+        onCancel={() => setCropSource(null)}
+        onConfirm={(dataUrl) => {
+          setPhoto(dataUrl);
+          setPhotoChanged(true);
+          setCropSource(null);
+        }}
+        src={cropSource}
+      />
+    )}
     {showMapPicker && (
       <Dialog
         isDark={isDark}

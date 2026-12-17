@@ -6,6 +6,7 @@ import {
   getReceivedStamps,
   getStampGiverProfileTarget,
   hasGivenStamp,
+  removeStamp,
   savePersonalStamp,
   savePersonalStampAndGive,
   subscribeToStamps,
@@ -113,6 +114,20 @@ export default function ProfileStampsSection({
     }
   };
 
+  const handleRemoveStamp = () => {
+    if (isOwnProfile || !hasGiven) return;
+
+    const result = removeStamp({
+      giverKey: ownKey,
+      recipientKey: memberKey,
+      seedStamps: resolvedSeedStamps,
+    });
+
+    if (result.ok) {
+      setConfirmationStamp(null);
+    }
+  };
+
   const handleGiverClick = onOpenProfile
     ? (stamp) => {
         setIsHistoryOpen(false);
@@ -137,6 +152,7 @@ export default function ProfileStampsSection({
         onGiverClick={handleGiverClick}
         onOpenCreateStamp={handleOpenCreator}
         onOpenHistory={() => setIsHistoryOpen(true)}
+        onRemoveStamp={handleRemoveStamp}
         receivedStamps={receivedStamps}
       />
 
@@ -147,6 +163,8 @@ export default function ProfileStampsSection({
         onClose={() => setIsHistoryOpen(false)}
         onGiverClick={handleGiverClick}
         onOpenCreateStamp={handleOpenCreator}
+        onRemoveStamp={handleRemoveStamp}
+        ownKey={ownKey}
         receivedStamps={receivedStamps}
       />
 
