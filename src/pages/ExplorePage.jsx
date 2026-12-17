@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import ExploreMap from '../components/ExploreMap';
 import CreateEventModal from '../components/CreateEventModal';
 import AppHeader from '../components/AppHeader';
-import { Plus, MapPin } from 'lucide-react';
+import { Plus, MapPin, X } from 'lucide-react';
+import { apiRequest } from '../api';
 import { DEMO_EVENTS, POZNAN_CENTER } from '../data/demoEvents';
 import EventDetailsPanel from '../components/events/EventDetailsPanel';
 import EventJoinedDialog from '../components/events/EventJoinedDialog';
@@ -25,6 +26,7 @@ export default function ExplorePage({
   onCreatedEvent: propOnCreatedEvent,
   onJoinEvent: propOnJoinEvent,
   onOpenChat: propOnOpenChat,
+  onOpenProfile,
   shouldOpenCreateEvent = false,
   onCreateEventRequestHandled,
   eventsLoading = false,
@@ -32,6 +34,7 @@ export default function ExplorePage({
   onRetryEvents,
   accessToken,
   user,
+  onUserUpdated,
 }) {
   const [localIsDark, setLocalIsDark] = useState(true);
   const isDark = propIsDark !== undefined ? propIsDark : localIsDark;
@@ -49,7 +52,19 @@ export default function ExplorePage({
     else document.documentElement.classList.remove('dark');
   }, [isDark]);
 
-  const [mapCenter, setMapCenter] = useState(POZNAN_CENTER);
+  const hasSavedLocation = Boolean(
+    user?.locationEnabled &&
+      !user?.isManualLocation &&
+      user?.coords?.lat != null &&
+      user?.coords?.lng != null,
+  );
+  const [mapCenter, setMapCenter] = useState(() =>
+    hasSavedLocation ? [user.coords.lat, user.coords.lng] : POZNAN_CENTER,
+  );
+  const [locationPromptClosed, setLocationPromptClosed] = useState(false);
+  const [locationPromptError, setLocationPromptError] = useState('');
+  const [isRequestingLocation, setIsRequestingLocation] = useState(false);
+  const [createButtonShift, setCreateButtonShift] = useState(0);
   const [localEvents, setLocalEvents] = useState(DEMO_EVENTS);
   const events = propEvents ?? localEvents;
   const [filters, setFilters] = useState({
@@ -189,12 +204,52 @@ export default function ExplorePage({
   }, [isResolvingEventAddress, tempCoords]);
 
   const getUserLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => setMapCenter([position.coords.latitude, position.coords.longitude]),
-        (error) => console.warn('Геолокация недоступна:', error.message)
-      );
+    if (!navigator.geolocation) {
+      setLocationPromptError('Location is not available in this browser.');
+      return;
     }
+
+    setIsRequestingLocation(true);
+    setLocationPromptError('');
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const coords = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        };
+        setMapCenter([coords.lat, coords.lng]);
+
+        if (!accessToken) {
+          setLocationPromptClosed(true);
+          setIsRequestingLocation(false);
+          return;
+        }
+
+        try {
+          const updatedUser = await apiRequest('/users/me', {
+            method: 'PATCH',
+            token: accessToken,
+            body: JSON.stringify({
+              locationEnabled: true,
+              isManualLocation: false,
+              coords,
+            }),
+          });
+          onUserUpdated?.(updatedUser);
+          setLocationPromptClosed(true);
+        } catch (error) {
+          setLocationPromptError(error.message || 'Location could not be saved.');
+        } finally {
+          setIsRequestingLocation(false);
+        }
+      },
+      () => {
+        setIsRequestingLocation(false);
+        setLocationPromptClosed(false);
+        setLocationPromptError('Location access was blocked. Allow it to hide this prompt.');
+      },
+      { timeout: 10000 },
+    );
   };
 
   const handleMapClick = (latlng) => {
@@ -379,6 +434,9 @@ export default function ExplorePage({
             setPreviewEvent(null);
             setActiveEvent(null);
           }}
+          onNotificationsOpenChange={({ open, height }) => {
+            setCreateButtonShift(open ? height + 12 : 0);
+          }}
         />
 
         {eventsLoading ? (
@@ -427,16 +485,20 @@ export default function ExplorePage({
         ) : null}
 
         {/* НАЖАТИЕ НА ЭТОТ РОЗОВЫЙ ПЛЮСИК ОТКРЫВАЕТ ВЕСЬ МАСТЕР 1/5 */}
+        <div
+          className="pointer-events-none fixed top-[96px] right-8 z-20 translate-y-[var(--create-shift)] transition-transform duration-300 ease-out max-[640px]:top-auto max-[640px]:right-4 max-[640px]:bottom-6 max-[640px]:!translate-y-0"
+          style={{ '--create-shift': `${createButtonShift}px` }}
+        >
         <button 
           onClick={handleOpenAddModal}
-          className="fixed top-[96px] right-8 w-12 h-12 rounded-full bg-gradient-to-r from-[#ff7fc0] to-[#ff813e] text-white flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-transform cursor-pointer pointer-events-auto z-20"
+          className="relative flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-[#ff7fc0] to-[#ff813e] text-white shadow-xl transition-transform hover:scale-105 active:scale-95 cursor-pointer pointer-events-auto"
         >
           <Plus className="w-6 h-6 stroke-[2.5]" />
         </button>
         <div
           aria-hidden={!isCreateHintVisible}
           aria-live="polite"
-          className={`pointer-events-none fixed top-[152px] right-14 z-30 flex flex-col items-end gap-1 transition-[opacity,transform] duration-500 ease-out ${
+          className={`pointer-events-none absolute top-[60px] right-6 z-30 flex flex-col items-end gap-1 transition-[opacity,transform] duration-500 ease-out ${
             isCreateHintVisible ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0'
           }`}
           role="status"
@@ -465,24 +527,42 @@ export default function ExplorePage({
             Tap + to create an event
           </div>
         </div>
+        </div>
 
-        {/* ПЛАШКА ЛОКАЦИИ */}
-        <div className="mt-[96px] pointer-events-auto w-80 p-5 rounded-3xl bg-white/95 dark:bg-[#11161D]/90 border border-gray-100 dark:border-white/10 shadow-2xl backdrop-blur-md flex gap-3 transition-colors">
-          <div className="w-8 h-8 rounded-full bg-[#ff7fc0]/15 flex items-center justify-center shrink-0 text-[#ff7fc0]">
-            <MapPin className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="font-bold text-sm text-gray-900 dark:text-white">Find events close to you</h3>
-            <p className="text-xs text-gray-500 dark:text-white/60 mt-1 leading-snug">
-              Allow location access, or search a city above.
-            </p>
-            <div className="flex items-center gap-3 mt-3 text-xs font-medium">
-              <button onClick={getUserLocation} className="text-gray-900 dark:text-white underline hover:opacity-80 cursor-pointer">
-                Use my location
-              </button>
+        {!hasSavedLocation && !locationPromptClosed && (
+          <div className="relative mt-[96px] pointer-events-auto w-80 max-w-full p-5 pr-10 rounded-3xl bg-white/95 dark:bg-[#11161D]/90 border border-gray-100 dark:border-white/10 shadow-2xl backdrop-blur-md flex gap-3 transition-colors max-[640px]:mt-[132px]">
+            <button
+              type="button"
+              aria-label="Close location prompt"
+              onClick={() => setLocationPromptClosed(true)}
+              className="absolute right-3 top-3 cursor-pointer rounded-full p-1 text-gray-400 hover:bg-black/5 hover:text-gray-700 dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <div className="w-8 h-8 rounded-full bg-[#ff7fc0]/15 flex items-center justify-center shrink-0 text-[#ff7fc0]">
+              <MapPin className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-bold text-sm text-gray-900 dark:text-white">Find events close to you</h3>
+              <p className="text-xs text-gray-500 dark:text-white/60 mt-1 leading-snug">
+                Allow location access, or search a city above.
+              </p>
+              <div className="flex items-center gap-3 mt-3 text-xs font-medium">
+                <button
+                  type="button"
+                  onClick={getUserLocation}
+                  disabled={isRequestingLocation}
+                  className="text-gray-900 dark:text-white underline hover:opacity-80 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+                >
+                  {isRequestingLocation ? 'Checking location...' : 'Use my location'}
+                </button>
+              </div>
+              {locationPromptError && (
+                <p className="mt-2 text-xs text-red-500" role="alert">{locationPromptError}</p>
+              )}
             </div>
           </div>
-        </div>
+        )}
 
         {/* НИЖНЯЯ ПАНЕЛЬ С КНОПКОЙ ТЕМЫ */}
         <footer className="flex items-center justify-between w-full pointer-events-auto text-xs text-gray-600 dark:text-white/70">
@@ -519,6 +599,7 @@ export default function ExplorePage({
           isJoined={joinedEventIds.has(activeEvent.id)}
           onClose={() => setActiveEvent(null)}
           onJoin={handleJoinEvent}
+          onOpenProfile={onOpenProfile}
         />
       )}
 

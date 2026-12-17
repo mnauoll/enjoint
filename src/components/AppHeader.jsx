@@ -6,15 +6,51 @@ import {
   ChevronRight,
   LoaderCircle,
   MapPin,
+  Menu,
   Moon,
   Search,
   Sun,
   X,
 } from 'lucide-react';
+import { apiRequest } from '../api';
+import { useActivity } from '../activityContext';
 import { EVENT_TYPES } from '../data/eventTypes';
+import { getEventSchedule } from './events/eventUtils';
+import {
+  addNotification,
+  listNotifications,
+  subscribeToNotifications,
+  syncEventParticipants,
+  updateNotification,
+} from '../notifications';
 import EventTypeSelect from './events/EventTypeSelect';
+import NotificationDrawer from './NotificationDrawer';
 
 const navigationTabs = ['Explore Map', 'Chat', 'My Events', 'Friends', 'Settings'];
+
+function personName(person) {
+  return (
+    person?.username ||
+    person?.name ||
+    person?.fromUsername ||
+    person?.requester?.username ||
+    person?.sender?.username ||
+    ''
+  ).trim();
+}
+
+async function loadFriendRequests(token) {
+  const paths = ['/users/me/friend-requests', '/friends/requests'];
+  for (const path of paths) {
+    try {
+      const result = await apiRequest(path, { token });
+      if (Array.isArray(result)) return result;
+    } catch (error) {
+      if (error?.status !== 404) return [];
+    }
+  }
+  return [];
+}
 
 function formatDateInputValue(date) {
   const year = date.getFullYear();
@@ -85,6 +121,7 @@ export function ThemeToggleButton({ isDark, onToggleTheme }) {
 export default function AppHeader({
   activeTab,
   onTabChange,
+  onOpenOwnProfile,
   isDark,
   onToggleTheme,
   action = 'theme',
@@ -93,6 +130,7 @@ export default function AppHeader({
   filters = {},
   onFilterChange,
   onClearFilters,
+  onNotificationsOpenChange,
   user,
 }) {
   const [locationQuery, setLocationQuery] = useState('Poznań, Poland');
@@ -102,6 +140,12 @@ export default function AppHeader({
   const [isCitySearchOpen, setIsCitySearchOpen] = useState(false);
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState(() => listNotifications(user));
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const notificationsPanelRef = useRef(null);
+  const { accessToken, createdEvents } = useActivity();
   const [activeDateField, setActiveDateField] = useState(null);
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = new Date();
@@ -110,6 +154,88 @@ export default function AppHeader({
   const [draftDate, setDraftDate] = useState(() => new Date());
   const searchRequestId = useRef(0);
   const filtersPanelRef = useRef(null);
+  const menuRef = useRef(null);
+  const createdKey = createdEvents.map((event) => event.id).join(',');
+
+  useEffect(() => {
+    setNotifications(listNotifications(user));
+    return subscribeToNotifications(() => {
+      setNotifications(listNotifications(user));
+    });
+  }, [user]);
+
+  useEffect(() => {
+    if (!accessToken) return undefined;
+    let active = true;
+    setNotificationsLoading(true);
+
+    createdEvents.forEach((event) => {
+      addNotification(user, {
+        id: `event-created-${event.id}`,
+        kind: 'event-created',
+        title: `You created ${event.title || 'an event'}`,
+        detail: getEventSchedule(event),
+      });
+    });
+
+    const refreshParticipants = Promise.all(
+      createdEvents.slice(0, 8).map(async (event) => {
+        try {
+          const result = await apiRequest(`/events/${event.id}/participants`, {
+            token: accessToken,
+          });
+          if (!Array.isArray(result) || !active) return;
+          syncEventParticipants(user, event, result);
+        } catch {
+          // A missing participant list should not hide the other notifications.
+        }
+      }),
+    );
+
+    Promise.all([loadFriendRequests(accessToken), refreshParticipants])
+      .then(([requests]) => {
+        if (!active) return;
+        requests.forEach((request, index) => {
+          const name = personName(request) || personName(request.user) || personName(request.from) || 'Someone';
+          const requestId = String(request.id || request.friendId || index);
+          addNotification(user, {
+            id: `friend-request-${requestId}`,
+            kind: 'friend-request',
+            title: `${name} sent you a friend request`,
+            detail: 'Friend request',
+            requestId,
+            requestStatus: 'pending',
+            personName: name,
+          });
+        });
+      })
+      .finally(() => {
+        if (active) setNotificationsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [accessToken, createdEvents, createdKey, user]);
+
+  useEffect(() => {
+    if (!notificationsOpen) {
+      onNotificationsOpenChange?.({ open: false, height: 0 });
+      return undefined;
+    }
+
+    const node = notificationsPanelRef.current;
+    const report = () => {
+      onNotificationsOpenChange?.({
+        open: true,
+        height: node?.offsetHeight || 0,
+      });
+    };
+    report();
+    const observer = node ? new ResizeObserver(report) : null;
+    if (node) observer.observe(node);
+    return () => observer?.disconnect();
+  }, [notifications.length, notificationsLoading, notificationsOpen, onNotificationsOpenChange]);
 
   useEffect(() => {
     const query = locationQuery.trim();
@@ -214,6 +340,24 @@ export default function AppHeader({
     };
   }, [activeDateField, isFiltersOpen]);
 
+  useEffect(() => {
+    if (!isMenuOpen) return undefined;
+
+    const handlePointerDown = (event) => {
+      if (!menuRef.current?.contains(event.target)) setIsMenuOpen(false);
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setIsMenuOpen(false);
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isMenuOpen]);
+
   const selectCity = (city) => {
     setLocationQuery(city.label);
     setIsCitySearchOpen(false);
@@ -271,6 +415,38 @@ export default function AppHeader({
     year: draftDate.getFullYear(),
   };
 
+  const respondToFriendRequest = async (item, accept) => {
+    const name = item.personName || 'this person';
+    if (item.requestId && accessToken) {
+      const paths = [
+        `/users/me/friend-requests/${item.requestId}`,
+        `/friends/requests/${item.requestId}`,
+      ];
+      for (const path of paths) {
+        try {
+          await apiRequest(path, {
+            method: 'POST',
+            token: accessToken,
+            body: JSON.stringify({ accept }),
+          });
+          break;
+        } catch (error) {
+          if (error?.status !== 404) break;
+        }
+      }
+    }
+    updateNotification(user, item.id, {
+      requestStatus: accept ? 'accepted' : 'declined',
+    });
+    addNotification(user, {
+      kind: accept ? 'friend-accepted' : 'friend-declined',
+      title: accept
+        ? `You accepted ${name}'s friend request`
+        : `You declined ${name}'s friend request`,
+      detail: 'Friend request',
+    });
+  };
+
   const openDateFilter = (field) => {
     const selectedDate = filters[field]
       ? new Date(`${filters[field]}T00:00:00`)
@@ -282,13 +458,18 @@ export default function AppHeader({
 
   return (
     <header
-      className={`${fixed ? 'fixed' : 'relative'} top-0 right-0 left-0 z-30 flex h-[82px] shrink-0 items-start justify-between bg-[linear-gradient(180deg,rgba(18,20,20,.94)_0%,rgba(32,34,33,.72)_48%,rgba(32,34,33,.24)_78%,rgba(32,34,33,0)_100%)] px-8 pt-4 pointer-events-auto select-none backdrop-blur-[6px] max-[640px]:gap-[10px] max-[640px]:px-3`}
+      className={`${fixed ? 'fixed' : 'relative'} top-0 right-0 left-0 z-30 flex h-[82px] shrink-0 items-center justify-between bg-[linear-gradient(180deg,rgba(18,20,20,.94)_0%,rgba(32,34,33,.72)_48%,rgba(32,34,33,.24)_78%,rgba(32,34,33,0)_100%)] px-8 pointer-events-auto select-none backdrop-blur-[6px] max-[640px]:h-auto max-[640px]:flex-wrap max-[640px]:gap-2 max-[640px]:px-3 max-[640px]:py-2`}
     >
-      <div className="z-10 flex shrink-0 items-center gap-[30px] max-[640px]:gap-[10px]">
-        <span className="font-sans text-[27px] leading-[140%] font-bold tracking-wide text-white max-[640px]:text-[20px]">
+      <div className="z-10 flex min-w-0 flex-1 items-center gap-4 max-[640px]:contents">
+        <button
+          type="button"
+          aria-label="Go to explore map"
+          onClick={() => onTabChange?.('Explore Map')}
+          className="shrink-0 cursor-pointer font-sans text-[27px] leading-[140%] font-bold tracking-wide text-white max-[640px]:order-1 max-[640px]:text-[20px]"
+        >
           ENJOINT
-        </span>
-        <div className="relative flex h-[46px] w-[330px] shrink-0 items-center gap-3 rounded-[24px] border border-gray-100 bg-[#F7F8FA] px-[18px] shadow-md transition-colors dark:border-white/5 dark:bg-[#1A212B] max-[640px]:w-[150px] max-[640px]:px-3">
+        </button>
+        <div className="relative flex h-[46px] w-full min-w-[140px] max-w-[330px] items-center gap-3 rounded-[24px] border border-gray-100 bg-[#F7F8FA] px-[18px] shadow-md transition-colors dark:border-white/5 dark:bg-[#1A212B] max-[640px]:order-3 max-[640px]:h-10 max-[640px]:w-full max-[640px]:max-w-none max-[640px]:basis-full max-[640px]:px-3">
           <Search className="h-4 w-4 shrink-0 text-[#AD316B] dark:text-[#FF7FC0]" />
           <input
             type="text"
@@ -308,7 +489,7 @@ export default function AppHeader({
               setIsCitySearchOpen(true);
             }}
             onKeyDown={handleLocationKeyDown}
-            className="w-full bg-transparent font-sans text-sm text-[#262626] outline-none placeholder:text-[#262626]/60 dark:text-white dark:placeholder:text-white/60"
+            className="w-full min-w-0 truncate bg-transparent font-sans text-sm text-[#262626] outline-none placeholder:text-[#262626]/60 dark:text-white dark:placeholder:text-white/60"
           />
           <button
             type="button"
@@ -370,7 +551,7 @@ export default function AppHeader({
       </div>
 
       <nav
-        className="absolute top-7 left-1/2 z-10 hidden -translate-x-1/2 items-center gap-7 font-sans text-[15px] leading-none font-semibold min-[1024px]:flex"
+        className="z-10 hidden shrink-0 items-center gap-5 px-4 font-sans text-[15px] leading-none font-semibold min-[1180px]:flex"
         aria-label="Main navigation"
       >
         {navigationTabs.map((tab) => (
@@ -399,7 +580,43 @@ export default function AppHeader({
         ))}
       </nav>
 
-      <div className="relative z-10 flex shrink-0 items-center gap-5 max-[640px]:gap-[7px]">
+      <div className="relative z-50 flex shrink-0 items-center gap-3 max-[640px]:order-2 max-[640px]:ml-auto max-[640px]:gap-1.5">
+        <div className="relative min-[1180px]:hidden" ref={menuRef}>
+          <button
+            type="button"
+            aria-expanded={isMenuOpen}
+            aria-haspopup="menu"
+            aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
+            onClick={() => setIsMenuOpen((open) => !open)}
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white text-[#262626] shadow-md"
+          >
+            {isMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+          {isMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Main navigation"
+              className="absolute top-[calc(100%+8px)] right-0 z-50 w-44 rounded-2xl border border-white/10 bg-[#11161D] p-2 shadow-2xl"
+            >
+              {navigationTabs.map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onTabChange?.(tab);
+                    setIsMenuOpen(false);
+                  }}
+                  className={`block w-full cursor-pointer rounded-xl px-3 py-2 text-left text-sm font-semibold ${
+                    activeTab === tab ? 'text-[#FF7FC0]' : 'text-white hover:bg-white/5'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         {action !== 'theme' && (
           <div className="relative" ref={filtersPanelRef}>
             <button
@@ -595,28 +812,62 @@ export default function AppHeader({
         )}
         <ThemeToggleButton isDark={isDark} onToggleTheme={onToggleTheme} />
 
-        <div className="relative flex h-[40px] w-[43px] shrink-0 items-center justify-center max-[640px]:hidden">
-          <div className="pointer-events-none absolute top-[-16px] left-0 z-20 h-[82px] w-[43px]">
-            <svg width="43" height="82" viewBox="0 0 43 82" fill="none" aria-hidden="true">
+        <div className="relative h-10 w-[43px] shrink-0 max-[640px]:hidden">
+          <button
+            type="button"
+            aria-controls="notifications-panel"
+            aria-expanded={notificationsOpen}
+            aria-label={notificationsOpen ? 'Hide notifications' : 'Show notifications'}
+            onClick={() => setNotificationsOpen((open) => !open)}
+            className={`absolute -top-[21px] left-0 z-50 w-[43px] cursor-pointer transition-[height] duration-500 ease-out ${
+              notificationsOpen ? 'h-[158px]' : 'h-[82px]'
+            }`}
+          >
+            <span className="pointer-events-none absolute inset-x-0 top-0 bottom-[14px] bg-[#AD316B]">
+              <span className="absolute inset-y-0 left-0 w-[3px] bg-[#FF7FC0]" />
+              <span className="absolute inset-y-0 right-0 w-[3px] bg-[#FF7FC0]" />
+            </span>
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0 left-0"
+              width="43"
+              height="18"
+              viewBox="0 64 43 18"
+              fill="none"
+            >
               <path d="M1.5 0H41.5V80L21.5 68L1.5 80V0Z" fill="#AD316B" stroke="#FF7FC0" strokeWidth="3" />
-              <line x1="13" y1="0" x2="13" y2="76" stroke="#FF7FC0" strokeWidth="2" strokeDasharray="3 3" />
-              <line x1="30" y1="0" x2="30" y2="76" stroke="#FF7FC0" strokeWidth="2" strokeDasharray="3 3" />
             </svg>
-          </div>
+            <span className="pointer-events-none absolute top-0 bottom-[6px] left-[12px] w-[2px] bg-[repeating-linear-gradient(to_bottom,#FF7FC0_0_3px,transparent_3px_6px)]" />
+            <span className="pointer-events-none absolute top-0 bottom-[6px] left-[29px] w-[2px] bg-[repeating-linear-gradient(to_bottom,#FF7FC0_0_3px,transparent_3px_6px)]" />
+          </button>
         </div>
 
-        <div
-          aria-label={user?.username ? `${user.username} profile photo` : 'Profile photo'}
-          className="flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-white font-sans text-xs font-bold text-[#262626] shadow-md dark:border-[#FF7FC0]/40 dark:bg-[#2A1E2A] dark:text-[#FF7FC0] max-[640px]:h-[30px] max-[640px]:w-[30px]"
-          role="img"
+        <button
+          type="button"
+          aria-current={activeTab === 'Profile' ? 'page' : undefined}
+          aria-label={user?.username ? `Open ${user.username} profile` : 'Open your profile'}
+          onClick={() => (onOpenOwnProfile ? onOpenOwnProfile() : onTabChange?.('Profile'))}
+          className={`flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-white font-sans text-xs font-bold text-[#262626] shadow-md transition hover:ring-2 hover:ring-[#FF7FC0]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-[#FF7FC0]/40 dark:bg-[#2A1E2A] dark:text-[#FF7FC0] max-[640px]:h-[30px] max-[640px]:w-[30px] ${
+            activeTab === 'Profile'
+              ? 'ring-2 ring-[#FF7FC0] ring-offset-2 ring-offset-white dark:ring-offset-[#121414]'
+              : ''
+          }`}
         >
           {user?.photo ? (
             <img alt="" className="h-full w-full object-cover" src={user.photo} />
           ) : (
             avatarInitials
           )}
-        </div>
+        </button>
       </div>
+      <NotificationDrawer
+        isLoading={notificationsLoading}
+        items={notifications}
+        onAcceptRequest={(item) => respondToFriendRequest(item, true)}
+        onDeclineRequest={(item) => respondToFriendRequest(item, false)}
+        open={notificationsOpen}
+        panelRef={notificationsPanelRef}
+      />
     </header>
   );
 }

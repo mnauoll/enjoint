@@ -64,16 +64,45 @@ function SearchBox({ value, onChange, placeholder, id }) {
   );
 }
 
-function FriendRow({ friend, onChat, onInvite, showActions = true }) {
+function FriendRow({ friend, onChat, onInvite, onOpenProfile, showActions = true }) {
+  const memberPayload = {
+    id: friend.id,
+    friendId: friend.friendId || friend.id,
+    username: friend.username || friend.name,
+    name: friend.name || friend.username,
+    photo: friend.photo || null,
+  };
+
   return (
     <li className="flex min-w-0 items-center gap-3 border-b border-gray-200 py-3 last:border-b-0 dark:border-[#252d37] max-[560px]:flex-wrap">
-      <FriendAvatar friend={friend} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{friend.name}</p>
-        <p className="mt-1 truncate text-[10px] text-gray-500 dark:text-[#9ba3b0]">
-          ID {friend.friendId || friend.id}
-        </p>
-      </div>
+      {onOpenProfile ? (
+        <button
+          aria-label={`Open ${friend.name}'s profile`}
+          className="group flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7fc0]"
+          onClick={() => onOpenProfile(memberPayload)}
+          type="button"
+        >
+          <FriendAvatar friend={friend} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold transition-colors group-hover:text-[#ad316b] dark:group-hover:text-[#ff9acb]">
+              {friend.name}
+            </p>
+            <p className="mt-1 truncate text-[10px] text-gray-500 dark:text-[#9ba3b0]">
+              ID {friend.friendId || friend.id}
+            </p>
+          </div>
+        </button>
+      ) : (
+        <>
+          <FriendAvatar friend={friend} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{friend.name}</p>
+            <p className="mt-1 truncate text-[10px] text-gray-500 dark:text-[#9ba3b0]">
+              ID {friend.friendId || friend.id}
+            </p>
+          </div>
+        </>
+      )}
       {showActions && (
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <button
@@ -172,6 +201,7 @@ export default function FriendsPage({
   setIsDark,
   onTabChange,
   onOpenChat,
+  onOpenProfile,
   events = [],
   user,
   accessToken,
@@ -218,6 +248,7 @@ export default function FriendsPage({
           result.map((person) => ({
             id: person.friendId,
             friendId: person.friendId,
+            username: person.username || "Enjoint member",
             name: person.username || "Enjoint member",
             photo: person.photo,
           })),
@@ -278,7 +309,7 @@ export default function FriendsPage({
         onToggleTheme={() => setIsDark((current) => !current)}
       />
 
-      <div className="mx-auto flex min-h-screen w-full max-w-[1180px] flex-col gap-3 px-5 pb-8 pt-[98px] max-[560px]:px-3">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1180px] flex-col gap-3 px-5 pb-8 pt-[98px] max-[640px]:pt-[148px] max-[560px]:px-3">
         <div className="mb-1">
           <h1 className="text-2xl font-bold">Friends</h1>
           <p className="mt-1 text-xs text-gray-500 dark:text-[#aeb5c0]">
@@ -346,6 +377,7 @@ export default function FriendsPage({
                     key={friend.id}
                     onChat={handleChat}
                     onInvite={setInviteFriend}
+                    onOpenProfile={onOpenProfile}
                   />
                 ))}
                 {visibleFriends.length === 0 && (
@@ -372,6 +404,7 @@ export default function FriendsPage({
                   <FriendRow
                     friend={friend}
                     key={friend.id}
+                    onOpenProfile={onOpenProfile}
                     showActions={false}
                   />
                 ))}

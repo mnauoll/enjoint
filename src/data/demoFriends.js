@@ -5,6 +5,7 @@ export const DEMO_FRIENDS = [
     id: "JC82M24N7P9Q2",
     name: "Jane Cooper",
     initials: "JC",
+    photo: "/demo/jane-cooper-avatar.png",
     avatarClass: "from-[#f6a17a] to-[#784c60]",
   },
   {

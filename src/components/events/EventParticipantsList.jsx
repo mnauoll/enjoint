@@ -35,6 +35,7 @@ export default function EventParticipantsList({
   host,
   isDark,
   audience,
+  onOpenProfile,
   participantCount,
 }) {
   const [participants, setParticipants] = useState([]);
@@ -77,11 +78,22 @@ export default function EventParticipantsList({
     participants.length > 0
       ? participants.map((participant, index) => ({
           id: participant.friendId || `${participant.username || "member"}-${index}`,
+          friendId: participant.friendId || null,
+          username: participant.username?.trim() || "Enjoint member",
           name: participant.username?.trim() || "Enjoint member",
-          photo: participant.photo,
+          photo: participant.photo || null,
         }))
       : displayedCount > 0
-        ? [{ id: "host", name: host || "Event host", photo: null }]
+        ? [
+            {
+              id: "host",
+              friendId: null,
+              username: host || "Event host",
+              name: host || "Event host",
+              photo: null,
+              isPlaceholder: !host || host === "Event host",
+            },
+          ]
         : [];
 
   return (
@@ -109,14 +121,34 @@ export default function EventParticipantsList({
               className="flex min-w-0 items-center gap-2"
               key={participant.id}
             >
-              <ParticipantAvatar
-                isDark={isDark}
-                name={participant.name}
-                photo={participant.photo}
-              />
-              <span className="truncate text-xs font-medium">
-                {participant.name}
-              </span>
+              {onOpenProfile && !participant.isPlaceholder ? (
+                <button
+                  aria-label={`Open ${participant.name}'s profile`}
+                  className="group -mx-1.5 flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl px-1.5 py-1 text-left transition hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7fc0] dark:hover:bg-white/10"
+                  onClick={() => onOpenProfile(participant)}
+                  type="button"
+                >
+                  <ParticipantAvatar
+                    isDark={isDark}
+                    name={participant.name}
+                    photo={participant.photo}
+                  />
+                  <span className="truncate text-xs font-medium transition-colors group-hover:text-[#ad316b] dark:group-hover:text-[#ff9acb]">
+                    {participant.name}
+                  </span>
+                </button>
+              ) : (
+                <>
+                  <ParticipantAvatar
+                    isDark={isDark}
+                    name={participant.name}
+                    photo={participant.photo}
+                  />
+                  <span className="truncate text-xs font-medium">
+                    {participant.name}
+                  </span>
+                </>
+              )}
             </li>
           ))}
         </ul>

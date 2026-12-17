@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   Copy,
   LockKeyhole,
   MapPin,
+  MapPinOff,
   Shield,
   SlidersHorizontal,
   UserRound,
@@ -11,38 +12,25 @@ import {
   X,
 } from "lucide-react";
 import AppHeader from "../components/AppHeader";
+import InterestIcon from "../components/InterestIcon";
+import BannerChooserModal from "../components/settings/BannerChooserModal";
+import CanvasColorPickerModal from "../components/settings/CanvasColorPickerModal";
+import ProfileAppearanceCard from "../components/settings/ProfileAppearanceCard";
+import ProfilePreviewCard from "../components/settings/ProfilePreviewCard";
 import { apiRequest } from "../api";
-
-const INTERESTS = [
-  { id: "photography", label: "Photography" },
-  { id: "shopping", label: "Shopping" },
-  { id: "karaoke", label: "Karaoke" },
-  { id: "cooking", label: "Cooking" },
-  { id: "yoga", label: "Yoga" },
-  { id: "tennis", label: "Tennis" },
-  { id: "run", label: "Run" },
-  { id: "art", label: "Art" },
-  { id: "drink", label: "Drink" },
-  { id: "videogames", label: "Video games" },
-  { id: "extreme", label: "Extreme" },
-  { id: "music", label: "Music" },
-  { id: "swimming", label: "Swimming" },
-  { id: "traveling", label: "Traveling" },
-];
-
-function normalizeInterests(interests) {
-  const normalizedInterests = interests.map((interest) => {
-    const normalizedValue = interest.trim().toLowerCase().replace(/[\s_-]+/g, "");
-    const matchingInterest = INTERESTS.find(({ id, label }) =>
-      [id, label].some(
-        (value) => value.toLowerCase().replace(/[\s_-]+/g, "") === normalizedValue,
-      ),
-    );
-    return matchingInterest?.id || interest.trim();
-  });
-
-  return [...new Set(normalizedInterests)];
-}
+import {
+  INTERESTS,
+  MIN_INTERESTS,
+  normalizeInterests,
+} from "../data/interests";
+import {
+  getProfileCustomization,
+  getProfileUserKey,
+  hasAppearanceChanges,
+  hasBackendProfileChanges,
+  saveProfileCustomization,
+} from "../data/profileStore";
+import { addNotification } from "../notifications";
 
 function getProfileFromUser(user) {
   return {
@@ -100,14 +88,24 @@ function SettingsDialog({ title, children, isDark, onClose, labelledBy }) {
   );
 }
 
+function getAppearanceFromUser(user) {
+  const customization = getProfileCustomization(user);
+  return {
+    banner: customization.banner,
+    canvasColor: customization.canvasColor,
+  };
+}
+
 function SettingsPanel({ title, children, isDark, className = "" }) {
   return (
     <section
-      className={`rounded-2xl border p-4 sm:p-5 ${
-        isDark ? "border-[#29313b] bg-[#11161d]" : "border-gray-200 bg-white"
+      className={`rounded-3xl border p-5 sm:p-6 ${
+        isDark
+          ? "border-[#242333] bg-[#111118]"
+          : "border-[#ECEEF2] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.03)]"
       } ${className}`}
     >
-      <h2 className="text-sm font-bold">{title}</h2>
+      <h2 className="font-rubik text-[18px] font-bold sm:text-[20px]">{title}</h2>
       {children}
     </section>
   );
@@ -183,8 +181,25 @@ export default function SettingsPage({
   const [profilePhoto, setProfilePhoto] = useState(() =>
     user?.photo || "",
   );
+  const [savedAppearance, setSavedAppearance] = useState(() =>
+    getAppearanceFromUser(user),
+  );
+  const [appearance, setAppearance] = useState(savedAppearance);
+  const [isBannerChooserOpen, setIsBannerChooserOpen] = useState(false);
+  const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
+  const userKey = getProfileUserKey(user);
+  const previousUserKeyRef = useRef(userKey);
+
+  useEffect(() => {
+    if (previousUserKeyRef.current === userKey) return;
+    previousUserKeyRef.current = userKey;
+    const nextAppearance = getAppearanceFromUser(userKey);
+    setSavedAppearance(nextAppearance);
+    setAppearance(nextAppearance);
+  }, [userKey]);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isSavingPreferences, setIsSavingPreferences] = useState(false);
+  const [isUpdatingLocation, setIsUpdatingLocation] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState("");
@@ -214,6 +229,18 @@ export default function SettingsPage({
     setProfile((current) => ({ ...current, [field]: value }));
     setStatus("");
     setError("");
+  };
+  const handleStageBanner = (bannerUrl) => {
+    setAppearance((current) => ({ ...current, banner: bannerUrl }));
+    setError("");
+    setStatus("Banner selected. Save changes to apply it to your profile.");
+  };
+  const handleStageCanvasColor = (canvasColor) => {
+    setAppearance((current) => ({ ...current, canvasColor }));
+    setError("");
+    setStatus(
+      "Profile canvas color selected. Save changes to apply it to your profile.",
+    );
   };
   const updatePreference = (field, value) => {
     setPreferences((current) => ({ ...current, [field]: value }));
@@ -248,6 +275,39 @@ export default function SettingsPage({
   };
 
   const saveProfile = async () => {
+    const appearanceChanged = hasAppearanceChanges(appearance, savedAppearance);
+    const backendProfileChanged = hasBackendProfileChanges(
+      profile,
+      savedProfile,
+      profilePhoto,
+    );
+
+    if (appearanceChanged && !backendProfileChanged) {
+      const saveResult = saveProfileCustomization(user, {
+        banner: appearance.banner,
+        canvasColor: appearance.canvasColor,
+      });
+      if (!saveResult.ok) {
+        setStatus("");
+        setError(saveResult.error);
+        return;
+      }
+      const nextAppearance = {
+        banner: saveResult.customization.banner,
+        canvasColor: saveResult.customization.canvasColor,
+      };
+      setSavedAppearance(nextAppearance);
+      setAppearance(nextAppearance);
+      setError("");
+      setStatus("Profile appearance saved.");
+      addNotification(user, {
+        kind: "settings",
+        title: "You updated your profile appearance",
+        detail: "Profile banner and canvas color",
+      });
+      return;
+    }
+
     const username = profile.username.trim();
     const age = Number(profile.age);
     const bio = profile.description.trim();
@@ -269,7 +329,7 @@ export default function SettingsPage({
       setError("Enter a bio between 1 and 1000 characters.");
       return;
     }
-    if (interestsChanged && profile.interests.length < 4) {
+    if (interestsChanged && profile.interests.length < MIN_INTERESTS) {
       setError("Select at least four interests before saving.");
       return;
     }
@@ -301,7 +361,31 @@ export default function SettingsPage({
       setProfilePhoto(profileToSave.photo);
       onUserUpdated?.(updatedUser);
       onProfileSaved?.(profileToSave);
+
+      const saveResult = saveProfileCustomization(updatedUser, {
+        banner: appearance.banner,
+        canvasColor: appearance.canvasColor,
+      });
+      if (!saveResult.ok) {
+        setStatus("");
+        setError(
+          `Profile details were saved, but appearance could not be stored: ${saveResult.error}`,
+        );
+        return;
+      }
+
+      const nextAppearance = {
+        banner: saveResult.customization.banner,
+        canvasColor: saveResult.customization.canvasColor,
+      };
+      setSavedAppearance(nextAppearance);
+      setAppearance(nextAppearance);
       setStatus("Profile changes saved to your account.");
+      addNotification(updatedUser, {
+        kind: "settings",
+        title: "You updated your profile",
+        detail: "Profile and interests",
+      });
     } catch (saveError) {
       setError(saveError.message);
     } finally {
@@ -335,6 +419,11 @@ export default function SettingsPage({
       setPreferences(saved);
       onUserUpdated?.(updatedUser);
       setStatus("Preferences saved to your account.");
+      addNotification(updatedUser, {
+        kind: "settings",
+        title: "You updated your settings",
+        detail: "Preferences and privacy",
+      });
     } catch (saveError) {
       setError(saveError.message);
     } finally {
@@ -346,6 +435,7 @@ export default function SettingsPage({
     if (isProfile) {
       setProfile(savedProfile);
       setProfilePhoto(savedProfile.photo || "");
+      setAppearance(savedAppearance);
     }
     if (!isProfile && !isAccount) {
       setPreferences(savedPreferences);
@@ -432,6 +522,11 @@ export default function SettingsPage({
       );
       setEmail(updatedUser.email);
       onUserUpdated?.(updatedUser);
+      addNotification(updatedUser, {
+        kind: "settings",
+        title: "You updated your email",
+        detail: updatedUser.email || "",
+      });
       onSessionEnded?.(
         `Email updated to ${updatedUser.email}. Sign in again to continue.`,
       );
@@ -461,6 +556,11 @@ export default function SettingsPage({
           newPassword,
         }),
       });
+      addNotification(user, {
+        kind: "settings",
+        title: "You changed your password",
+        detail: "Account security",
+      });
       onSessionEnded?.("Password changed. Sign in with your new password.");
     } catch (saveError) {
       setError(saveError.message);
@@ -469,28 +569,83 @@ export default function SettingsPage({
     }
   };
 
-  const handleAllowLocation = () => {
+  const hasPreciseLocation = Boolean(
+    preferences.locationEnabled &&
+      !preferences.isManualLocation &&
+      preferences.coords?.lat != null &&
+      preferences.coords?.lng != null,
+  );
+
+  const persistLocation = async (nextLocation) => {
+    setIsUpdatingLocation(true);
+    setStatus("");
+    setError("");
+    try {
+      const updatedUser = await apiRequest("/users/me", {
+        method: "PATCH",
+        token: accessToken,
+        body: JSON.stringify(nextLocation),
+      });
+      const saved = getPreferencesFromUser(
+        updatedUser,
+        preferences.theme || (isDark ? "dark" : "light"),
+      );
+      setSavedPreferences(saved);
+      setPreferences(saved);
+      onUserUpdated?.(updatedUser);
+      setStatus(
+        saved.locationEnabled && !saved.isManualLocation
+          ? "Location allowed and saved to your account."
+          : "Location turned off. The map will ask again.",
+      );
+      addNotification(updatedUser, {
+        kind: "settings",
+        title: "You updated your location settings",
+        detail: saved.locationEnabled && !saved.isManualLocation
+          ? "Precise location allowed"
+          : "Precise location turned off",
+      });
+    } catch (saveError) {
+      setError(saveError.message);
+    } finally {
+      setIsUpdatingLocation(false);
+    }
+  };
+
+  const handleToggleLocation = () => {
+    if (isUpdatingLocation) return;
+
+    if (hasPreciseLocation) {
+      const city = preferences.city.trim();
+      persistLocation({
+        locationEnabled: Boolean(city),
+        isManualLocation: Boolean(city),
+        coords: null,
+      });
+      return;
+    }
+
     if (!navigator.geolocation) {
       setError("Geolocation is not supported by this browser.");
       return;
     }
+
+    setIsUpdatingLocation(true);
+    setError("");
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        setPreferences((current) => ({
-          ...current,
+        persistLocation({
           locationEnabled: true,
           isManualLocation: false,
           coords: {
             lat: position.coords.latitude,
             lng: position.coords.longitude,
           },
-        }));
-        setStatus("Location selected. Save preferences to update your account.");
-        setError("");
+        });
       },
-      (locationError) => {
-        console.warn("Unable to access location:", locationError.message);
-        setError("Location access is unavailable. Check your browser permissions.");
+      () => {
+        setIsUpdatingLocation(false);
+        setError("Location access was blocked. Allow it in the browser to turn this on.");
       },
       { timeout: 10000 },
     );
@@ -537,7 +692,7 @@ export default function SettingsPage({
   ];
 
   return (
-    <main className="min-h-screen bg-[#f7f8fa] font-rubik text-[#262626] transition-colors dark:bg-[#0b0f14] dark:text-white">
+    <main className="min-h-screen bg-[#F7F7F9] font-rubik text-[#18181B] transition-colors dark:bg-[#0B0C12] dark:text-[#F5F5F7]">
       <AppHeader
         activeTab="Settings"
         user={user}
@@ -546,7 +701,7 @@ export default function SettingsPage({
         onTabChange={onTabChange}
         onToggleTheme={() => handleThemeChange(isDark ? "light" : "dark")}
       />
-      <div className="mx-auto flex min-h-screen w-full max-w-[1180px] flex-col gap-4 px-5 pb-10 pt-[98px] max-[560px]:px-3">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1304px] flex-col gap-5 px-5 pb-10 pt-[98px] max-[640px]:pt-[148px] max-[560px]:px-3">
         <header>
           <h1 className="text-2xl font-bold">Settings</h1>
           <p className={`mt-1 text-xs ${mutedText}`}>
@@ -584,8 +739,21 @@ export default function SettingsPage({
         </div>
 
         {isProfile && (
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(230px,.78fr)]">
-            <div className="grid gap-4">
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_350px]">
+            <div className="grid gap-5">
+              <ProfileAppearanceCard
+                bannerUrl={appearance.banner}
+                onBannerError={(message) => {
+                  setStatus("");
+                  setError(message);
+                }}
+                onOpenBannerChooser={() => {
+                  setError("");
+                  setIsBannerChooserOpen(true);
+                }}
+                onSelectBanner={handleStageBanner}
+              />
+
               <SettingsPanel isDark={isDark} title="Personal information">
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#ffd4b5] to-[#e87665] text-[#59362e]">
@@ -644,18 +812,18 @@ export default function SettingsPage({
 
               <SettingsPanel isDark={isDark} title="Hobbies and interests">
                 <p className={`mt-2 text-[10px] ${mutedText}`}>Select at least four interests to help people find common ground.</p>
-                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {INTERESTS.map(({ id, label }) => {
                     const selected = profile.interests.includes(id);
                     return (
                       <button
                         aria-pressed={selected}
-                        className={`h-9 rounded-lg border px-2 text-left text-[10px] transition ${
+                        className={`flex h-10 cursor-pointer items-center gap-2.5 rounded-xl border px-3 text-left text-xs transition sm:h-11 ${
                           selected
-                            ? "border-[#ff7fc0] bg-[#ff7fc0] font-semibold text-[#24141d]"
+                            ? "border-[#ff7fc0] bg-[#ff7fc0] font-semibold text-[#24141d] shadow-[0_2px_10px_rgba(255,127,192,0.28)]"
                             : isDark
-                              ? "border-[#252d37] bg-[#1b222c] hover:border-[#ff7fc0]"
-                              : "border-gray-200 bg-gray-100 hover:border-[#ff7fc0]"
+                              ? "border-[#29313b] bg-[#1b222c] text-white hover:border-[#ff7fc0] hover:bg-[#222a36]"
+                              : "border-[#e6e7ec] bg-[#f8f8fa] text-[#262626] hover:border-[#ff7fc0] hover:bg-[#fff6fb]"
                         }`}
                         key={id}
                         onClick={() => updateProfile(
@@ -666,13 +834,38 @@ export default function SettingsPage({
                         )}
                         type="button"
                       >
-                        {label}
+                        <span
+                          className={`flex size-[18px] shrink-0 items-center justify-center ${
+                            selected
+                              ? "text-[#24141d]"
+                              : isDark
+                                ? "text-[#ff7fc0]"
+                                : "text-[#d94d93]"
+                          }`}
+                        >
+                          <InterestIcon height={17} id={id} width={17} />
+                        </span>
+                        <span className="truncate">{label}</span>
                       </button>
                     );
                   })}
                 </div>
-                <p className={`mt-3 text-[10px] ${profile.interests.length >= 4 ? "text-emerald-500" : "text-amber-500"}`}>
-                  {profile.interests.length} selected · Minimum four required
+                <p
+                  className={`mt-3 flex items-center gap-1.5 text-[10px] font-medium ${
+                    profile.interests.length >= MIN_INTERESTS
+                      ? "text-[#328146] dark:text-emerald-400"
+                      : "text-amber-600 dark:text-amber-400"
+                  }`}
+                >
+                  {profile.interests.length >= MIN_INTERESTS && (
+                    <Check className="shrink-0" size={12} />
+                  )}
+                  <span>
+                    {profile.interests.length} options selected ·{" "}
+                    {profile.interests.length >= MIN_INTERESTS
+                      ? "Minimum of four met"
+                      : "Minimum four required"}
+                  </span>
                 </p>
               </SettingsPanel>
 
@@ -720,25 +913,17 @@ export default function SettingsPage({
               </SettingsPanel>
             </div>
 
-            <SettingsPanel isDark={isDark} title="Your profile">
-              <p className="mt-4 text-sm font-bold">{profile.username || "Your username"}</p>
-              <p className={`mt-2 text-[10px] ${mutedText}`}>
-                {profile.age} · {profile.gender} · {preferences.city || "City not set"}
-              </p>
-              <p className={`mt-4 border-t border-current/10 pt-3 text-[10px] leading-relaxed ${mutedText}`}>
-                {profile.description || "Add a short bio to tell people a little about yourself."}
-              </p>
-              <p className="mt-3 text-[9px] leading-relaxed text-[#e65a9c]">
-                {profile.interests
-                  .map(
-                    (interest) =>
-                      INTERESTS.find((option) => option.id === interest)?.label ||
-                      interest,
-                  )
-                  .join(" · ")}
-              </p>
-              <p className={`mt-3 text-[9px] ${mutedText}`}>Changes appear on your profile after you save.</p>
-            </SettingsPanel>
+            <ProfilePreviewCard
+              avatarUrl={profilePhoto}
+              bannerUrl={appearance.banner}
+              bio={profile.description}
+              canvasColor={appearance.canvasColor}
+              onOpenColorPicker={() => {
+                setError("");
+                setIsColorPickerOpen(true);
+              }}
+              username={profile.username}
+            />
           </div>
         )}
 
@@ -873,22 +1058,38 @@ export default function SettingsPage({
               <SettingsPanel isDark={isDark} title="Location and privacy">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold">Location access · Managed by browser</p>
-                    <p className={`mt-1 text-[9px] ${mutedText}`}>Allow access in browser settings to use your current location.</p>
+                    <p className="text-xs font-semibold">
+                      {hasPreciseLocation ? "Location access · Allowed" : "Location access · Off"}
+                    </p>
+                    <p className={`mt-1 text-[9px] ${mutedText}`}>
+                      {hasPreciseLocation
+                        ? "Your current location is saved. Disallow it to stop using precise location."
+                        : "Allow location to use your current position. The map will ask again until you allow it."}
+                    </p>
                   </div>
-                  <ActionButton onClick={handleAllowLocation}>
-                    <MapPin size={12} />
-                    {preferences.locationEnabled && !preferences.isManualLocation
-                      ? "Refresh location"
-                      : "Allow location"}
+                  <ActionButton disabled={isUpdatingLocation} onClick={handleToggleLocation}>
+                    {hasPreciseLocation ? <MapPinOff size={12} /> : <MapPin size={12} />}
+                    {isUpdatingLocation
+                      ? "Updating location..."
+                      : hasPreciseLocation
+                        ? "Disallow location"
+                        : "Allow location"}
                   </ActionButton>
                 </div>
                 <label className="mt-4 grid gap-1.5 text-[10px] font-medium">
                   Manual city
                   <input className={inputClass} onChange={(event) => updateManualCity(event.target.value)} value={preferences.city} />
                 </label>
-                <p className={`mt-2 text-[9px] ${mutedText}`}>Using your manual city while geolocation is unavailable.</p>
-                <p className={`mt-3 text-[9px] leading-relaxed ${mutedText}`}>Nearby recommendations are limited to your selected city. Your precise location is unavailable until you allow geolocation.</p>
+                <p className={`mt-2 text-[9px] ${mutedText}`}>
+                  {hasPreciseLocation
+                    ? "Nearby events use your current location."
+                    : "Using your manual city while precise location is off."}
+                </p>
+                <p className={`mt-3 text-[9px] leading-relaxed ${mutedText}`}>
+                  {hasPreciseLocation
+                    ? "Disallow location if you want the map to ask for access again."
+                    : "Nearby recommendations are limited to your selected city until you allow location."}
+                </p>
                 <div className="mt-4 flex items-center justify-between gap-4">
                   <div>
                     <p className="text-xs font-semibold">Show my location</p>
@@ -959,6 +1160,24 @@ export default function SettingsPage({
           )}
         </footer>
       </div>
+
+      {isBannerChooserOpen && (
+        <BannerChooserModal
+          currentBanner={appearance.banner}
+          onClose={() => setIsBannerChooserOpen(false)}
+          onSelectBanner={handleStageBanner}
+        />
+      )}
+
+      {isColorPickerOpen && (
+        <CanvasColorPickerModal
+          bannerUrl={appearance.banner}
+          initialColor={appearance.canvasColor}
+          onClose={() => setIsColorPickerOpen(false)}
+          onSelectColor={handleStageCanvasColor}
+          username={profile.username}
+        />
+      )}
 
       {dialog && (
         <SettingsDialog
