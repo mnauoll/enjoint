@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import AppHeader from "../components/AppHeader";
 import InterestIcon from "../components/InterestIcon";
+import ImageCropDialog from "../components/events/ImageCropDialog";
 import BannerChooserModal from "../components/settings/BannerChooserModal";
 import CanvasColorPickerModal from "../components/settings/CanvasColorPickerModal";
 import ProfileAppearanceCard from "../components/settings/ProfileAppearanceCard";
@@ -445,6 +446,8 @@ export default function SettingsPage({
     setStatus("Changes discarded.");
   };
 
+  const [photoToCrop, setPhotoToCrop] = useState(null);
+
   const handlePhotoChange = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -452,20 +455,16 @@ export default function SettingsPage({
       setError("Choose an image file.");
       return;
     }
-    if (file.size > 1024 * 1024) {
-      setError("Profile photos must be 1 MB or smaller.");
-      return;
-    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        setProfilePhoto(reader.result);
+        setPhotoToCrop(reader.result);
         setError("");
-        setStatus("Photo selected. Save profile changes to keep it.");
       }
     };
     reader.onerror = () => setError("The selected photo could not be read.");
     reader.readAsDataURL(file);
+    event.target.value = "";
   };
 
   const handleCopyId = async () => {
@@ -773,6 +772,22 @@ export default function SettingsPage({
                     Remove
                   </button>
                 </div>
+                {photoToCrop && (
+                  <ImageCropDialog
+                    aspect={1}
+                    isDark={isDark}
+                    onCancel={() => setPhotoToCrop(null)}
+                    onConfirm={(dataUrl) => {
+                      setProfilePhoto(dataUrl);
+                      setPhotoToCrop(null);
+                      setStatus("Photo selected. Save profile changes to keep it.");
+                    }}
+                    outputWidth={512}
+                    round
+                    src={photoToCrop}
+                    title="Adjust profile photo"
+                  />
+                )}
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <TextField isDark={isDark} label="Username" onChange={(value) => updateProfile("username", value)} value={profile.username} />
                   <TextField isDark={isDark} label="Age" onChange={(value) => updateProfile("age", value)} type="number" value={profile.age} />

@@ -6,12 +6,22 @@ import {
   Users,
   X,
 } from "lucide-react";
+import {
+  EventAudienceBadge,
+  EventCategoryBadge,
+  EventCategoryIcon,
+  LgbtFriendlyHelpIcon,
+} from "./EventAudienceBadge";
 import EventParticipantsList from "./EventParticipantsList";
 import {
+  EVENT_AUDIENCE,
+  getEventAudience,
+  getEventAudienceLabel,
   getEventCapacity,
+  getEventCategoryLabel,
   getEventLocation,
-  getEventPrice,
   getEventSchedule,
+  truncateEventText,
 } from "./eventUtils";
 
 export default function EventDetailsPanel({
@@ -27,11 +37,18 @@ export default function EventDetailsPanel({
   onOpenProfile,
 }) {
   const [isSaved, setIsSaved] = useState(false);
+  const [expandedCommentsEventId, setExpandedCommentsEventId] = useState(null);
   const capacity = getEventCapacity(event);
   const host = event.host || "Event host";
+  const categoryLabel = getEventCategoryLabel(event);
+  const audience = getEventAudience(event);
+  const audienceLabel = getEventAudienceLabel(event);
+  const spotsLeft = Math.max(0, capacity - participantCount);
   const description =
     event.description ||
     "Join this event to meet new people and enjoy a good time together.";
+  const commentsPreview = truncateEventText(event.comments);
+  const isCommentsExpanded = expandedCommentsEventId === event.id;
   const canJoin = !isOwner && !isJoined && participantCount < capacity;
 
   return (
@@ -70,17 +87,24 @@ export default function EventDetailsPanel({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <p className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-[#ff65ac]">
-          {event.category || event.type || "Event"}
-        </p>
-        <h2 className="mt-2 text-xl leading-tight font-bold">{event.title}</h2>
+      <div className="no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-4">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <EventCategoryBadge event={event} isDark={isDark} />
+          <EventAudienceBadge event={event} isDark={isDark} />
+        </div>
+        <h2 className="mt-2.5 text-xl leading-tight font-bold break-words [overflow-wrap:anywhere]">
+          {event.title}
+        </h2>
 
-        <p className={`mt-3 text-xs ${isDark ? "text-white/60" : "text-gray-500"}`}>
+        <p
+          className={`mt-3 text-xs break-words [overflow-wrap:anywhere] ${
+            isDark ? "text-white/60" : "text-gray-500"
+          }`}
+        >
           Hosted by{" "}
           {onOpenProfile && host !== "Event host" ? (
             <button
-              className="cursor-pointer font-semibold text-current underline-offset-2 transition hover:text-[#ff65ac] hover:underline"
+              className="cursor-pointer text-left font-semibold text-current underline-offset-2 transition hover:text-[#ff65ac] hover:underline"
               onClick={() => onOpenProfile({ username: host, name: host })}
               type="button"
             >
@@ -98,8 +122,10 @@ export default function EventDetailsPanel({
         >
           <div className="flex items-start gap-2.5">
             <CalendarDays className="mt-0.5 shrink-0 text-[#ff65ac]" size={15} />
-            <div>
-              <p className="font-semibold">{getEventSchedule(event)}</p>
+            <div className="min-w-0">
+              <p className="font-semibold break-words [overflow-wrap:anywhere]">
+                {getEventSchedule(event)}
+              </p>
               <p className={`mt-1 text-[10px] ${isDark ? "text-white/55" : "text-gray-500"}`}>
                 Local time
               </p>
@@ -107,34 +133,64 @@ export default function EventDetailsPanel({
           </div>
           <div className="flex items-start gap-2.5">
             <MapPin className="mt-0.5 shrink-0 text-[#ff65ac]" size={15} />
-            <div>
-              <p className="font-semibold">{getEventLocation(event)}</p>
+            <div className="min-w-0">
+              <p className="font-semibold break-words [overflow-wrap:anywhere]">
+                {getEventLocation(event)}
+              </p>
               {event.city && event.address && (
-                <p className={`mt-1 text-[10px] ${isDark ? "text-white/55" : "text-gray-500"}`}>
+                <p
+                  className={`mt-1 text-[10px] break-words [overflow-wrap:anywhere] ${
+                    isDark ? "text-white/55" : "text-gray-500"
+                  }`}
+                >
                   {event.city}
                 </p>
               )}
             </div>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-start gap-2.5">
+            <EventCategoryIcon
+              aria-hidden="true"
+              category={categoryLabel}
+              className="mt-0.5 shrink-0 text-[#ff65ac]"
+              size={15}
+            />
+            <div className="min-w-0">
+              <p className="font-semibold break-words [overflow-wrap:anywhere]">
+                {categoryLabel}
+              </p>
+              <p className={`mt-1 text-[10px] ${isDark ? "text-white/55" : "text-gray-500"}`}>
+                Event category
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Users className="shrink-0 text-[#ff65ac]" size={15} />
             <span>
               {participantCount} / {capacity} people
             </span>
-            <span className="font-semibold">· {event.womenOnly ? "Women only" : getEventPrice(event)}</span>
+            <span className="inline-flex items-center gap-1 font-semibold">
+              <span>· {audienceLabel}</span>
+              {audience === EVENT_AUDIENCE.LGBT_FRIENDLY && (
+                <LgbtFriendlyHelpIcon isDark={isDark} size={13} />
+              )}
+            </span>
           </div>
         </div>
 
         <section className="mt-4">
           <h3 className="text-sm font-bold">About this event</h3>
-          <p className={`mt-2 text-xs leading-relaxed ${isDark ? "text-white/65" : "text-gray-600"}`}>
+          <p
+            className={`mt-2 text-xs leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere] ${
+              isDark ? "text-white/65" : "text-gray-600"
+            }`}
+          >
             {description}
           </p>
         </section>
 
         <EventParticipantsList
           accessToken={accessToken}
-          audience={event.womenOnly ? "Women only" : "All genders"}
           eventId={event.id}
           host={host}
           isDark={isDark}
@@ -142,14 +198,29 @@ export default function EventDetailsPanel({
           participantCount={participantCount}
         />
 
-        {event.comments && (
+        {commentsPreview.text && (
           <section className="mt-4 border-t border-current/10 pt-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-bold">Comments</h3>
-              <span className="text-[10px] font-semibold text-[#ff65ac]">View all</span>
+              {commentsPreview.isTruncated && (
+                <button
+                  aria-expanded={isCommentsExpanded}
+                  className="cursor-pointer text-[10px] font-semibold text-[#ff65ac] transition hover:underline"
+                  onClick={() =>
+                    setExpandedCommentsEventId(isCommentsExpanded ? null : event.id)
+                  }
+                  type="button"
+                >
+                  {isCommentsExpanded ? "Show less" : "View all"}
+                </button>
+              )}
             </div>
-            <p className={`mt-2 text-xs ${isDark ? "text-white/65" : "text-gray-600"}`}>
-              {event.comments}
+            <p
+              className={`mt-2 text-xs leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere] ${
+                isDark ? "text-white/65" : "text-gray-600"
+              }`}
+            >
+              {isCommentsExpanded ? String(event.comments).trim() : commentsPreview.text}
             </p>
           </section>
         )}
@@ -166,16 +237,16 @@ export default function EventDetailsPanel({
               ? "You're hosting"
               : isJoined
                 ? "You're in!"
-                : getEventPrice(event) === "Free"
-                  ? "Free to join"
-                  : getEventPrice(event)}
+                : participantCount >= capacity
+                  ? "Event is full"
+                  : "Open to join"}
           </p>
           <p className={`mt-1 text-[10px] ${isDark ? "text-white/55" : "text-gray-500"}`}>
             {isOwner
               ? "Your place is included"
               : isJoined
-              ? "You joined this event"
-              : `${Math.max(0, capacity - participantCount)} spots left`}
+                ? "You joined this event"
+                : `${spotsLeft} ${spotsLeft === 1 ? "spot" : "spots"} left`}
           </p>
         </div>
         <button

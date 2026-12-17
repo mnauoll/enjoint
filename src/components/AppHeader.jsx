@@ -15,7 +15,7 @@ import {
 import { apiRequest } from '../api';
 import { useActivity } from '../activityContext';
 import { EVENT_TYPES } from '../data/eventTypes';
-import { getEventSchedule } from './events/eventUtils';
+import { getEventSchedule, isFemaleGender } from './events/eventUtils';
 import {
   addNotification,
   listNotifications,
@@ -23,6 +23,7 @@ import {
   syncEventParticipants,
   updateNotification,
 } from '../notifications';
+import { LgbtFriendlyHelpIcon } from './events/EventAudienceBadge';
 import EventTypeSelect from './events/EventTypeSelect';
 import NotificationDrawer from './NotificationDrawer';
 
@@ -68,29 +69,36 @@ function formatDateFilterLabel(value) {
   });
 }
 
-function FilterSwitch({ label, checked, onChange }) {
+function FilterSwitch({ label, checked, onChange, helpIcon = null, accentClass = 'bg-[#e65a9c]' }) {
   return (
-    <button
-      aria-checked={checked}
+    <div
       className="flex w-full cursor-pointer items-center justify-between gap-3 text-left"
       onClick={() => onChange(!checked)}
-      role="switch"
-      type="button"
     >
-      <span className="text-xs">{label}</span>
-      <span
-        aria-hidden="true"
-        className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-          checked ? 'bg-[#e65a9c]' : 'bg-[#b8bbc2] dark:bg-[#4a515b]'
+      <span className="inline-flex items-center gap-1.5 text-xs">
+        <span>{label}</span>
+        {helpIcon}
+      </span>
+      <button
+        aria-checked={checked}
+        aria-label={label}
+        className={`flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors ${
+          checked ? accentClass : 'bg-[#b8bbc2] dark:bg-[#4a515b]'
         }`}
+        onClick={(event) => {
+          event.stopPropagation();
+          onChange(!checked);
+        }}
+        role="switch"
+        type="button"
       >
         <span
           className={`size-5 rounded-full bg-white shadow transition-transform ${
             checked ? 'translate-x-5' : 'translate-x-0'
           }`}
         />
-      </span>
-    </button>
+      </button>
+    </div>
   );
 }
 
@@ -382,10 +390,17 @@ export default function AppHeader({
       setCitySuggestions([]);
     }
   };
+  const canFilterWomenOnly = isFemaleGender(user?.gender);
+  const selectedCategories = Array.isArray(filters.categories)
+    ? filters.categories.filter(Boolean)
+    : filters.category
+      ? [filters.category]
+      : [];
   const activeFilterCount = [
-    filters.category,
+    selectedCategories.length > 0,
     filters.friendsOnly,
-    filters.womenOnly,
+    canFilterWomenOnly && filters.womenOnly,
+    filters.lgbtFriendly,
     filters.startDate || filters.endDate,
   ].filter(Boolean).length;
   const monthFirstDay = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
@@ -654,11 +669,10 @@ export default function AppHeader({
                     id="header-event-category"
                     label="Event category"
                     isDark={isDark}
-                    onChange={(category) =>
-                      onFilterChange('category', category === 'All categories' ? '' : category)
-                    }
-                    options={['All categories', ...EVENT_TYPES]}
-                    value={filters.category || 'All categories'}
+                    multiple
+                    onChange={(categories) => onFilterChange('categories', categories)}
+                    options={EVENT_TYPES}
+                    selectedValues={selectedCategories}
                     variant="header"
                   />
 
@@ -668,10 +682,19 @@ export default function AppHeader({
                     label="Friend's events"
                     onChange={(value) => onFilterChange('friendsOnly', value)}
                   />
+                  {canFilterWomenOnly && (
+                    <FilterSwitch
+                      checked={Boolean(filters.womenOnly)}
+                      label="Women only"
+                      onChange={(value) => onFilterChange('womenOnly', value)}
+                    />
+                  )}
                   <FilterSwitch
-                    checked={Boolean(filters.womenOnly)}
-                    label="Women only"
-                    onChange={(value) => onFilterChange('womenOnly', value)}
+                    accentClass="bg-[#a855f7]"
+                    checked={Boolean(filters.lgbtFriendly)}
+                    helpIcon={<LgbtFriendlyHelpIcon isDark={isDark} size={13} />}
+                    label="LGBT-friendly"
+                    onChange={(value) => onFilterChange('lgbtFriendly', value)}
                   />
                 </div>
 

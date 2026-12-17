@@ -12,9 +12,15 @@ import {
   X,
 } from 'lucide-react';
 import { EVENT_TYPES } from '../data/eventTypes';
+import { LgbtFriendlyHelpIcon } from './events/EventAudienceBadge';
+import {
+  getEventAudienceLabel,
+  getEventCategoryLabel,
+  getNextExclusiveAudience,
+} from './events/eventUtils';
+import ImageCropDialog from './events/ImageCropDialog';
 
 const STEPS = ['Basics', 'Date & time', 'Location', 'People', 'Review'];
-const MAX_EVENT_PHOTO_BYTES = 1024 * 1024;
 const ALLOWED_EVENT_PHOTO_TYPES = new Set([
   'image/jpeg',
   'image/png',
@@ -31,6 +37,7 @@ const EMPTY_EVENT_FORM = {
   people: '',
   type: '',
   womenOnly: false,
+  lgbtFriendly: false,
   comments: '',
   photo: null,
 };
@@ -75,9 +82,6 @@ function formatEventDate(date) {
 function getEventPhotoValidationError(file) {
   if (!ALLOWED_EVENT_PHOTO_TYPES.has(file.type)) {
     return 'Choose a JPEG, PNG, WebP, or GIF image.';
-  }
-  if (file.size > MAX_EVENT_PHOTO_BYTES) {
-    return 'Event photos must be 1 MiB or smaller.';
   }
   return '';
 }
@@ -177,7 +181,7 @@ function SelectField({ id, label, value, onChange, options, isDark, required = f
       const spaceAbove = rect.top - gap - viewportPadding;
       const openAbove = spaceBelow < 160 && spaceAbove > spaceBelow;
       const availableHeight = Math.max(0, openAbove ? spaceAbove : spaceBelow);
-      const maxHeight = Math.min(220, availableHeight);
+      const maxHeight = Math.min(260, availableHeight);
 
       setMenuPosition({
         left: rect.left,
@@ -269,7 +273,7 @@ function SelectField({ id, label, value, onChange, options, isDark, required = f
           }}
           type="button"
         >
-          <span>{value || 'Select a type'}</span>
+          <span>{value || 'Select a category'}</span>
         </button>
         <ChevronDown
           aria-hidden="true"
@@ -505,6 +509,7 @@ export default function CreateEventModal({
   const [locationMode, setLocationMode] = useState('choose');
   const [formData, setFormData] = useState(() => ({ ...EMPTY_EVENT_FORM }));
   const [photoName, setPhotoName] = useState('');
+  const [cropDraft, setCropDraft] = useState(null);
   const [createdEvent, setCreatedEvent] = useState(null);
   const [picker, setPicker] = useState(null);
   const [calendarMonth, setCalendarMonth] = useState(() => {
@@ -527,6 +532,7 @@ export default function CreateEventModal({
     setLocationMode('choose');
     setFormData({ ...EMPTY_EVENT_FORM });
     setPhotoName('');
+    setCropDraft(null);
     setCreatedEvent(null);
     setPicker(null);
     setFocusedField('');
@@ -542,19 +548,28 @@ export default function CreateEventModal({
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
-        if (picker) setPicker(null);
+        if (cropDraft) setCropDraft(null);
+        else if (picker) setPicker(null);
         else handleClose();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleClose, isOpen, picker]);
+  }, [cropDraft, handleClose, isOpen, picker]);
 
   if (!isOpen) return null;
 
   const handleChange = (field, value) => {
     setFormData((previous) => ({ ...previous, [field]: value }));
+    setValidationError('');
+  };
+
+  const handleAudienceToggle = (field) => {
+    setFormData((previous) => ({
+      ...previous,
+      ...getNextExclusiveAudience(previous, field),
+    }));
     setValidationError('');
   };
 
@@ -604,7 +619,7 @@ export default function CreateEventModal({
       if (!Number.isInteger(participantLimit) || participantLimit < 1) {
         return 'Enter a whole number of at least 1 for the participant limit.';
       }
-      if (!formData.type) return 'Choose an event type to continue.';
+      if (!formData.type) return 'Choose an event category to continue.';
     }
     return '';
   };
@@ -646,25 +661,20 @@ export default function CreateEventModal({
         coordinates = [latitude, longitude];
       }
 
-      const photoError = formData.photo
-        ? getEventPhotoValidationError(formData.photo)
-        : '';
-      if (photoError) {
-        setValidationError(photoError);
-        return;
-      }
-
-      const photo = formData.photo
-        ? await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => {
-              if (typeof reader.result === 'string') resolve(reader.result);
-              else reject(new Error('The selected event photo could not be read.'));
-            };
-            reader.onerror = () => reject(new Error('The selected event photo could not be read.'));
-            reader.readAsDataURL(formData.photo);
-          })
-        : null;
+      const photo =
+        typeof formData.photo === 'string'
+          ? formData.photo
+          : formData.photo
+            ? await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                  if (typeof reader.result === 'string') resolve(reader.result);
+                  else reject(new Error('The selected event photo could not be read.'));
+                };
+                reader.onerror = () => reject(new Error('The selected event photo could not be read.'));
+                reader.readAsDataURL(formData.photo);
+              })
+            : null;
       const eventPayload = {
         title: formData.title.trim(),
         description: formData.description.trim() || null,
@@ -682,6 +692,7 @@ export default function CreateEventModal({
         lng: coordinates[1],
         people: Number(formData.people),
         womenOnly: formData.womenOnly,
+        lgbtFriendly: !formData.womenOnly && formData.lgbtFriendly,
       };
 
       const createdEvent = await onCreatedEvent(eventPayload);
@@ -801,7 +812,7 @@ export default function CreateEventModal({
               {createdEvent?.address || createdEvent?.city}
             </p>
             <p className="pt-1 text-[11px] text-[#858991] dark:text-white/45">
-              {createdEvent?.people} · {createdEvent?.womenOnly ? 'Women only' : 'Open to everyone'}
+              {getEventCategoryLabel(createdEvent)} · {createdEvent?.people} · {getEventAudienceLabel(createdEvent)}
             </p>
           </div>
           <div className="mt-5">
@@ -1003,20 +1014,53 @@ export default function CreateEventModal({
                       id="event-photo"
                       onChange={(event) => {
                         const file = event.target.files?.[0];
+                        event.target.value = '';
                         if (!file) return;
                         const photoError = getEventPhotoValidationError(file);
                         if (photoError) {
                           setValidationError(photoError);
-                          event.target.value = '';
                           return;
                         }
-                        setPhotoName(file.name);
-                        handleChange('photo', file);
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setValidationError('');
+                            setCropDraft({ src: reader.result, name: file.name });
+                          }
+                        };
+                        reader.onerror = () => setValidationError('The selected event photo could not be read.');
+                        reader.readAsDataURL(file);
                       }}
                       style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap', border: 0 }}
                       type="file"
                     />
                   </label>
+                  {typeof formData.photo === 'string' && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                      <img
+                        alt="Event preview"
+                        className="h-14 w-24 shrink-0 rounded-lg object-cover"
+                        src={formData.photo}
+                      />
+                      <button
+                        className="h-7 rounded-full border border-[#d6d8dd] px-3 text-[11px] font-medium text-[#333] transition hover:border-[#ff7fc0] dark:border-white/20 dark:text-white"
+                        onClick={() => setCropDraft({ src: formData.photo, name: photoName || 'Event photo' })}
+                        type="button"
+                      >
+                        Adjust crop
+                      </button>
+                      <button
+                        className="h-7 rounded-full border border-[#d6d8dd] px-3 text-[11px] font-medium text-[#e65a9c] transition hover:border-[#ff7fc0] dark:border-white/20"
+                        onClick={() => {
+                          setPhotoName('');
+                          handleChange('photo', null);
+                        }}
+                        type="button"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
                 </div>
               </>
             )}
@@ -1169,46 +1213,105 @@ export default function CreateEventModal({
                 />
                 <SelectField
                   id="event-type"
-                  label="Type of Event · Required"
+                  label="Event category · Required"
                   isDark={isDark}
                   onChange={(value) => handleChange('type', value)}
                   options={EVENT_TYPES}
                   required
                   value={formData.type}
                 />
-                <button
-                  aria-checked={formData.womenOnly}
-                  aria-label="Women only"
-                  className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
-                    formData.womenOnly
-                      ? 'border-[#e65a9c] bg-[#fce8f2] dark:border-[#ff7fc0] dark:bg-[#382a35]'
-                      : 'border-[#e8e9ec] bg-[#f7f8f9] hover:border-[#ff7fc0] dark:border-white/15 dark:bg-[#202630]'
-                  }`}
-                  onClick={() => handleChange('womenOnly', !formData.womenOnly)}
-                  role="switch"
-                  type="button"
-                >
-                  <span className="min-w-0">
-                    <span className="block text-xs font-medium text-[#262626] dark:text-white">
-                      Women only
-                    </span>
-                    <span className="mt-0.5 block text-[10px] text-[#777] dark:text-white/55">
-                      {formData.womenOnly ? 'Visible only to women' : 'Optional audience setting'}
-                    </span>
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                      formData.womenOnly ? 'bg-[#e65a9c]' : 'bg-[#b8bbc2] dark:bg-[#4a515b]'
-                    }`}
-                  >
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`size-5 rounded-full bg-white shadow transition-transform ${
-                        formData.womenOnly ? 'translate-x-5' : 'translate-x-0'
+                      className={LABEL_CLASS}
+                      style={{
+                        color: isDark ? '#a6abb4' : '#686b73',
+                        fontSize: 'clamp(10px, .58vw, 11px)',
+                        lineHeight: 1.35,
+                      }}
+                    >
+                      Target audience · {getEventAudienceLabel(formData)}
+                    </span>
+                    <span className="text-[10px] text-[#858991] dark:text-white/45">
+                      Choose at most one
+                    </span>
+                  </div>
+                  <button
+                    aria-checked={formData.womenOnly}
+                    aria-label="Women only"
+                    className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
+                      formData.womenOnly
+                        ? 'border-[#e65a9c] bg-[#fce8f2] dark:border-[#ff7fc0] dark:bg-[#382a35]'
+                        : 'border-[#e8e9ec] bg-[#f7f8f9] hover:border-[#ff7fc0] dark:border-white/15 dark:bg-[#202630]'
+                    }`}
+                    onClick={() => handleAudienceToggle('womenOnly')}
+                    role="switch"
+                    type="button"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-xs font-medium text-[#262626] dark:text-white">
+                        Women only
+                      </span>
+                      <span className="mt-0.5 block text-[10px] text-[#777] dark:text-white/55">
+                        {formData.womenOnly ? 'Visible only to women' : 'Optional audience setting'}
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                        formData.womenOnly ? 'bg-[#e65a9c]' : 'bg-[#b8bbc2] dark:bg-[#4a515b]'
                       }`}
-                    />
-                  </span>
-                </button>
+                    >
+                      <span
+                        className={`size-5 rounded-full bg-white shadow transition-transform ${
+                          formData.womenOnly ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </span>
+                  </button>
+
+                  <div
+                    className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
+                      formData.lgbtFriendly
+                        ? 'border-[#c084fc] bg-[linear-gradient(90deg,#fff0f7,#f6eeff,#eef8ff)] dark:border-[#c084fc] dark:bg-[linear-gradient(90deg,rgba(255,101,172,0.16),rgba(168,85,247,0.2),rgba(56,189,248,0.14))]'
+                        : 'border-[#e8e9ec] bg-[#f7f8f9] hover:border-[#ff7fc0] dark:border-white/15 dark:bg-[#202630]'
+                    }`}
+                    onClick={() => handleAudienceToggle('lgbtFriendly')}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-medium text-[#262626] dark:text-white">
+                          LGBT-friendly
+                        </span>
+                        <LgbtFriendlyHelpIcon isDark={isDark} size={14} />
+                      </div>
+                      <span className="mt-0.5 block text-[10px] text-[#777] dark:text-white/55">
+                        {formData.lgbtFriendly
+                          ? 'Welcoming space for all genders & identities'
+                          : 'Optional audience setting'}
+                      </span>
+                    </div>
+                    <button
+                      aria-checked={formData.lgbtFriendly}
+                      aria-label="LGBT-friendly"
+                      className={`flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors ${
+                        formData.lgbtFriendly ? 'bg-[#a855f7]' : 'bg-[#b8bbc2] dark:bg-[#4a515b]'
+                      }`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleAudienceToggle('lgbtFriendly');
+                      }}
+                      role="switch"
+                      type="button"
+                    >
+                      <span
+                        className={`size-5 rounded-full bg-white shadow transition-transform ${
+                          formData.lgbtFriendly ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
               </>
             )}
 
@@ -1531,6 +1634,19 @@ export default function CreateEventModal({
             </section>
           )}
         </div>
+      )}
+      {cropDraft && (
+        <ImageCropDialog
+          isDark={isDark}
+          onCancel={() => setCropDraft(null)}
+          onConfirm={(dataUrl) => {
+            setPhotoName(cropDraft.name);
+            handleChange('photo', dataUrl);
+            setCropDraft(null);
+          }}
+          src={cropDraft.src}
+          title="Adjust event photo"
+        />
       )}
     </div>,
     document.body,

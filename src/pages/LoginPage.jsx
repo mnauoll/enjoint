@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, LockKeyhole, Mail, X } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail, X } from "lucide-react";
 import { apiRequest } from "../api";
 import { PrimaryButton, StepHeading } from "../components/registration/RegistrationUI";
 
@@ -64,7 +64,10 @@ function AuthField({
   type = "text",
   value,
 }) {
-  const Icon = type === "password" ? LockKeyhole : Mail;
+  const isPassword = type === "password";
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const Icon = isPassword ? LockKeyhole : Mail;
+  const inputType = isPassword && isPasswordVisible ? "text" : type;
 
   return (
     <div className="flex flex-col gap-1">
@@ -84,9 +87,24 @@ function AuthField({
           onChange={(event) => onValueChange(event.target.value)}
           placeholder={placeholder}
           required
-          type={type}
+          type={inputType}
           value={value}
         />
+        {isPassword && (
+          <button
+            aria-label={isPasswordVisible ? "Hide password" : "Show password"}
+            aria-pressed={isPasswordVisible}
+            className="flex shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#777] transition-colors hover:text-ink dark:text-white/60 dark:hover:text-white"
+            onClick={() => setIsPasswordVisible((visible) => !visible)}
+            type="button"
+          >
+            {isPasswordVisible ? (
+              <EyeOff className="size-[18px]" />
+            ) : (
+              <Eye className="size-[18px]" />
+            )}
+          </button>
+        )}
       </div>
       <span className="block min-h-[18px] text-[13px] leading-[18px] text-danger" role={error ? "alert" : undefined}>
         {error}

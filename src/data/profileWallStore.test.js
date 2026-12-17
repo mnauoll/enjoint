@@ -12,6 +12,7 @@ import {
   getWallPosts,
   subscribeToProfileWall,
   toggleWallReaction,
+  toggleWallReplyReaction,
 } from "./profileWallStore.js";
 
 function createMemoryStorage(initial = {}) {
@@ -150,7 +151,7 @@ describe("profileWallStore — seeding and adding posts", () => {
 });
 
 describe("profileWallStore — replies and emoji reactions", () => {
-  it("appends 1-level replies chronologically to a target post and rejects empty replies", () => {
+  it("appends 1-level replies (text, photo-only, and text+photo) chronologically to a target post and rejects empty replies", () => {
     const storage = createMemoryStorage();
     const seedPosts = [
       {
@@ -165,7 +166,7 @@ describe("profileWallStore — replies and emoji reactions", () => {
     const ignored = addWallReply(
       "jane",
       "post-1",
-      { authorKey: "alex", authorName: "Alex", text: "   " },
+      { authorKey: "alex", authorName: "Alex", text: "   ", photo: "  " },
       { seedPosts, storage },
     );
     assert.equal(ignored.ok, false);
@@ -191,18 +192,45 @@ describe("profileWallStore — replies and emoji reactions", () => {
         authorKey: "alex",
         authorName: "Alex Morgan",
         text: "Count me in too",
+        photo: "data:image/jpeg;base64,reply2photo",
         createdAt: "2026-04-08T12:00:00.000Z",
+      },
+      { seedPosts, storage },
+    );
+    const afterPhotoOnly = addWallReply(
+      "jane",
+      "post-1",
+      {
+        id: "reply-3",
+        authorKey: "floyd",
+        authorName: "Floyd Miles",
+        text: "",
+        photo: "data:image/jpeg;base64,reply3photo",
+        createdAt: "2026-04-08T13:00:00.000Z",
       },
       { seedPosts, storage },
     );
 
     assert.equal(afterFirst.ok, true);
     assert.equal(afterFirst.posts[0].replies.length, 1);
+    assert.equal(afterFirst.posts[0].replies[0].photo, "");
     assert.equal(afterSecond.ok, true);
     assert.equal(afterSecond.posts[0].replies.length, 2);
-    assert.equal(afterSecond.posts[0].replies[0].id, "reply-1");
-    assert.equal(afterSecond.posts[0].replies[1].id, "reply-2");
-    assert.equal(afterSecond.posts[0].replies[1].text, "Count me in too");
+    assert.equal(afterPhotoOnly.ok, true);
+    assert.equal(afterPhotoOnly.posts[0].replies.length, 3);
+    assert.equal(afterPhotoOnly.posts[0].replies[0].id, "reply-1");
+    assert.equal(afterPhotoOnly.posts[0].replies[1].id, "reply-2");
+    assert.equal(afterPhotoOnly.posts[0].replies[1].text, "Count me in too");
+    assert.equal(
+      afterPhotoOnly.posts[0].replies[1].photo,
+      "data:image/jpeg;base64,reply2photo",
+    );
+    assert.equal(afterPhotoOnly.posts[0].replies[2].id, "reply-3");
+    assert.equal(afterPhotoOnly.posts[0].replies[2].text, "");
+    assert.equal(
+      afterPhotoOnly.posts[0].replies[2].photo,
+      "data:image/jpeg;base64,reply3photo",
+    );
   });
 
   it("toggles curated emoji reactions per actorKey and ignores unsupported emojis", () => {
@@ -248,6 +276,104 @@ describe("profileWallStore — replies and emoji reactions", () => {
     });
     assert.equal(unknownIgnored.ok, false);
     assert.deepEqual(unknownIgnored.posts[0].reactions, {});
+  });
+
+  it("supports TikTok/Instagram-style replies to everybody's replies (preserving replyTo metadata in a flat thread) and reactions on replies", () => {
+    const storage = createMemoryStorage();
+    const seedPosts = [
+      {
+        id: "post-1",
+        authorKey: "michael",
+        authorName: "Michael Busch",
+        text: "Who is joining the evening walk?",
+        createdAt: "2026-04-08T10:00:00.000Z",
+        replies: [
+          {
+            id: "reply-1",
+            authorKey: "floyd",
+            authorName: "Floyd Miles",
+            authorAvatar: "/avatars/floyd.png",
+            text: "I will be there at 6!",
+            createdAt: "2026-04-08T10:15:00.000Z",
+          },
+        ],
+      },
+    ];
+
+    // Jane replies directly to Floyd's reply
+    const afterNestedReply = addWallReply(
+      "jane",
+      "post-1",
+      {
+        id: "reply-2",
+        authorKey: "jane",
+        authorName: "Jane Cooper",
+        text: "Awesome, let's walk together!",
+        replyToId: "reply-1",
+        createdAt: "2026-04-08T10:20:00.000Z",
+      },
+      { seedPosts, storage },
+    );
+
+    assert.equal(afterNestedReply.ok, true);
+    assert.equal(afterNestedReply.posts[0].replies.length, 2);
+    const secondReply = afterNestedReply.posts[0].replies[1];
+    assert.equal(secondReply.replyToId, "reply-1");
+    assert.equal(secondReply.replyToAuthorKey, "floyd");
+    assert.equal(secondReply.replyToAuthorName, "Floyd Miles");
+    assert.equal(secondReply.replyToAuthorAvatar, "/avatars/floyd.png");
+
+    // Alex replies to Jane's reply in the same flat thread
+    const afterChainReply = addWallReply(
+      "jane",
+      "post-1",
+      {
+        id: "reply-3",
+        authorKey: "alex",
+        authorName: "Alex Morgan",
+        text: "Save a spot for me too!",
+        replyToId: "reply-2",
+        createdAt: "2026-04-08T10:25:00.000Z",
+      },
+      { seedPosts, storage },
+    );
+
+    assert.equal(afterChainReply.ok, true);
+    assert.equal(afterChainReply.posts[0].replies.length, 3);
+    assert.equal(afterChainReply.posts[0].replies[2].replyToId, "reply-2");
+    assert.equal(
+      afterChainReply.posts[0].replies[2].replyToAuthorName,
+      "Jane Cooper",
+    );
+
+    // Toggle emoji reactions on an individual reply
+    const reacted = toggleWallReplyReaction(
+      "jane",
+      "post-1",
+      "reply-2",
+      "❤️",
+      "floyd",
+      { seedPosts, storage },
+    );
+    assert.equal(reacted.ok, true);
+    assert.deepEqual(reacted.posts[0].replies[1].reactions["❤️"], ["floyd"]);
+    assert.deepEqual(reacted.posts[0].replies[0].reactions, {});
+
+    // Persisted across reloads
+    const reloaded = getWallPosts("jane", [], storage);
+    assert.equal(reloaded[0].replies[1].replyToAuthorName, "Floyd Miles");
+    assert.deepEqual(reloaded[0].replies[1].reactions["❤️"], ["floyd"]);
+
+    // Toggling same reaction removes it
+    const unReacted = toggleWallReplyReaction(
+      "jane",
+      "post-1",
+      "reply-2",
+      "❤️",
+      "floyd",
+      { seedPosts, storage },
+    );
+    assert.equal(unReacted.posts[0].replies[1].reactions["❤️"], undefined);
   });
 });
 

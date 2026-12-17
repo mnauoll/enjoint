@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { LoaderCircle } from "lucide-react";
-import { compressBannerFile } from "../../data/imageCompression";
+import { validateBannerFile, MAX_BANNER_DATA_URL_LENGTH } from "../../data/imageCompression";
+import ImageCropDialog from "../events/ImageCropDialog";
 import { DEFAULT_BANNER_URL } from "../../data/profilePresets";
 
 export default function ProfileAppearanceCard({
@@ -10,32 +10,28 @@ export default function ProfileAppearanceCard({
   onSelectBanner,
 }) {
   const fileInputRef = useRef(null);
-  const [isProcessing, setIsProcessing] = useState(false);
   const [failedBannerUrl, setFailedBannerUrl] = useState("");
+  const [cropSource, setCropSource] = useState(null);
 
   const displayedBanner =
     !bannerUrl || failedBannerUrl === bannerUrl
       ? DEFAULT_BANNER_URL
       : bannerUrl;
 
-  const handleDirectUpload = async (event) => {
+  const handleDirectUpload = (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file || isProcessing) return;
+    if (!file) return;
 
-    setIsProcessing(true);
-    try {
-      const compressedDataUrl = await compressBannerFile(file);
-      onSelectBanner(compressedDataUrl);
-    } catch (error) {
-      onBannerError?.(
-        error instanceof Error
-          ? error.message
-          : "This banner image could not be processed.",
-      );
-    } finally {
-      setIsProcessing(false);
+    const validation = validateBannerFile(file);
+    if (!validation.valid) {
+      onBannerError?.(validation.error);
+      return;
     }
+    const reader = new FileReader();
+    reader.onload = () => setCropSource(String(reader.result));
+    reader.onerror = () => onBannerError?.("This banner image could not be read.");
+    reader.readAsDataURL(file);
   };
 
   return (
@@ -58,14 +54,6 @@ export default function ProfileAppearanceCard({
           }}
           src={displayedBanner}
         />
-        {isProcessing && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/45 backdrop-blur-[1px]">
-            <span className="inline-flex items-center gap-2 rounded-full bg-black/75 px-4 py-2 text-[13px] font-medium text-white">
-              <LoaderCircle className="animate-spin" size={15} />
-              Optimizing banner...
-            </span>
-          </div>
-        )}
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -80,12 +68,11 @@ export default function ProfileAppearanceCard({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
-            className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF7FC0] to-[#FF813E] px-5 text-[13px] font-semibold text-[#1A1A1A] shadow-xs transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] disabled:cursor-wait disabled:opacity-70"
-            disabled={isProcessing}
+            className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF7FC0] to-[#FF813E] px-5 text-[13px] font-semibold text-[#1A1A1A] shadow-xs transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0]"
             onClick={() => fileInputRef.current?.click()}
             type="button"
           >
-            {isProcessing ? "Uploading..." : "Upload banner"}
+            Upload banner
           </button>
           <input
             accept="image/jpeg,image/png,.jpg,.jpeg,.png"
@@ -96,7 +83,6 @@ export default function ProfileAppearanceCard({
           />
           <button
             className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full border border-[#E5E7EB] bg-white px-5 text-[13px] font-semibold text-[#18181B] transition hover:border-[#FF7FC0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-[#2E2D3E] dark:bg-[#161620] dark:text-[#F3F4F6] dark:hover:border-[#FF7FC0]"
-            disabled={isProcessing}
             onClick={onOpenBannerChooser}
             type="button"
           >
@@ -104,6 +90,20 @@ export default function ProfileAppearanceCard({
           </button>
         </div>
       </div>
+      {cropSource && (
+        <ImageCropDialog
+          aspect={1600 / 500}
+          maxChars={MAX_BANNER_DATA_URL_LENGTH}
+          onCancel={() => setCropSource(null)}
+          onConfirm={(dataUrl) => {
+            onSelectBanner(dataUrl);
+            setCropSource(null);
+          }}
+          outputWidth={1280}
+          src={cropSource}
+          title="Adjust profile banner"
+        />
+      )}
     </section>
   );
 }
