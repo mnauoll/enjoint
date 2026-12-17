@@ -243,8 +243,32 @@ function readStoredReceipts(recipientKey, storage) {
   }
 }
 
+function extractReceiptGiverKey(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "";
+  const candidate =
+    raw.giverKey ||
+    raw.giverFriendId ||
+    raw.giverId ||
+    raw.giverUsername ||
+    raw.giverHandle;
+  if (!candidate) return "";
+  return getProfileUserKey(candidate);
+}
+
+function isRemovalTombstone(raw) {
+  return Boolean(
+    raw &&
+      typeof raw === "object" &&
+      !Array.isArray(raw) &&
+      raw.removed === true &&
+      extractReceiptGiverKey(raw),
+  );
+}
+
 function normalizeReceipt(raw) {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || raw.removed === true) {
+    return null;
+  }
   const giverKey = getProfileUserKey(
     raw.giverKey ||
       raw.giverFriendId ||
@@ -319,6 +343,10 @@ export function getReceivedStamps(recipientOrKey, seedStamps = [], storage) {
   }
 
   for (const item of stored) {
+    if (isRemovalTombstone(item)) {
+      byGiverKey.delete(extractReceiptGiverKey(item));
+      continue;
+    }
     const normalized = normalizeReceipt(item);
     if (normalized && normalized.giverKey !== recipientKey) {
       byGiverKey.set(normalized.giverKey, normalized);
@@ -388,7 +416,9 @@ export function giveStamp(
     fallbackDesign,
   };
 
-  const existing = readStoredReceipts(recipientKey, storage);
+  const existing = readStoredReceipts(recipientKey, storage).filter(
+    (item) => extractReceiptGiverKey(item) !== giverKey,
+  );
   const next = [receipt, ...existing];
 
   const resolvedStorage = resolveStorage(storage);
@@ -480,6 +510,56 @@ export function savePersonalStampAndGive(
     ...result,
     personalStamp,
   };
+}
+
+export function removeStamp(
+  {
+    giverKey: rawGiverKey,
+    recipientKey: rawRecipientKey,
+    seedStamps = [],
+  },
+  storage,
+) {
+  const giverKey = getProfileUserKey(rawGiverKey);
+  const recipientKey = getProfileUserKey(rawRecipientKey);
+
+  if (giverKey === recipientKey) {
+    return { ok: false, reason: "self" };
+  }
+
+  if (!hasGivenStamp(giverKey, recipientKey, seedStamps, storage)) {
+    return { ok: false, reason: "not-given" };
+  }
+
+  const safeSeeds = Array.isArray(seedStamps) ? seedStamps : [];
+  const existsInSeeds = safeSeeds.some((item) => {
+    const normalized = normalizeReceipt(item);
+    return normalized && normalized.giverKey === giverKey;
+  });
+
+  const remaining = readStoredReceipts(recipientKey, storage).filter(
+    (item) => extractReceiptGiverKey(item) !== giverKey,
+  );
+  const next = existsInSeeds
+    ? [{ giverKey, removed: true, removedAt: new Date().toISOString() }, ...remaining]
+    : remaining;
+
+  const resolvedStorage = resolveStorage(storage);
+  if (resolvedStorage) {
+    try {
+      if (next.length === 0 && typeof resolvedStorage.removeItem === "function") {
+        resolvedStorage.removeItem(receivedKeyFor(recipientKey));
+      } else {
+        resolvedStorage.setItem(receivedKeyFor(recipientKey), JSON.stringify(next));
+      }
+    } catch {
+      // Ignore storage quota or private-mode errors safely.
+    }
+  }
+
+  notifyStampsChanged({ type: "removed", giverKey, recipientKey });
+
+  return { ok: true };
 }
 
 export function getStampGiverProfileTarget(stamp) {

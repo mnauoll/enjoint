@@ -11,6 +11,7 @@ import {
   giveStamp,
   hasGivenStamp,
   normalizeStampDesign,
+  removeStamp,
   savePersonalStamp,
   savePersonalStampAndGive,
   subscribeToStamps,
@@ -498,5 +499,127 @@ describe("stampStore giving workflow (Ticket 08)", () => {
     assert.equal(resolvedMarcus.isOwnProfile, false);
     assert.equal(resolvedMarcus.isMockProfile, false);
     assert.equal(resolvedMarcus.username, "Marcus Lee");
+  });
+
+  it("allows removing one's own given Stamp (stored or pre-seeded) and giving it again later", () => {
+    const storage = createMemoryStorage();
+    const seedStamps = [
+      {
+        id: "seed-floyd",
+        giverKey: "FM64R8T2V5W9",
+        giverUsername: "Floyd Miles",
+        giverHandle: "floydmiles",
+        givenAt: "2026-10-05T12:00:00.000Z",
+        fallbackDesign: DEFAULT_STAMP_DESIGN,
+      },
+      {
+        id: "seed-ronald",
+        giverKey: "RR93X7KL2MBN4",
+        giverUsername: "Ronald Richards",
+        giverHandle: "ronaldrichards",
+        givenAt: "2026-10-01T09:00:00.000Z",
+        fallbackDesign: DEFAULT_STAMP_DESIGN,
+      },
+    ];
+
+    assert.deepEqual(
+      removeStamp({ giverKey: "alex", recipientKey: "alex" }, storage),
+      { ok: false, reason: "self" },
+    );
+    assert.deepEqual(
+      removeStamp(
+        { giverKey: "alex", recipientKey: "JC82M24N7P9Q2", seedStamps },
+        storage,
+      ),
+      { ok: false, reason: "not-given" },
+    );
+
+    // 1. Give a fresh Stamp, remove it, and verify other recipients/givers are untouched.
+    savePersonalStamp("alex", DEFAULT_STAMP_DESIGN, storage);
+    const given = attemptGiveStamp(
+      {
+        giverKey: "alex",
+        giverUsername: "Alex Morgan",
+        recipientKey: "JC82M24N7P9Q2",
+        seedStamps,
+      },
+      storage,
+    );
+    assert.equal(given.ok, true);
+    assert.equal(hasGivenStamp("alex", "JC82M24N7P9Q2", seedStamps, storage), true);
+    assert.equal(getReceivedStamps("JC82M24N7P9Q2", seedStamps, storage).length, 3);
+
+    const removed = removeStamp(
+      {
+        giverKey: "alex",
+        recipientKey: "JC82M24N7P9Q2",
+        seedStamps,
+      },
+      storage,
+    );
+    assert.deepEqual(removed, { ok: true });
+    assert.equal(hasGivenStamp("alex", "JC82M24N7P9Q2", seedStamps, storage), false);
+    assert.equal(getReceivedStamps("JC82M24N7P9Q2", seedStamps, storage).length, 2);
+
+    // Removing again returns not-given, while re-giving succeeds.
+    assert.deepEqual(
+      removeStamp(
+        { giverKey: "alex", recipientKey: "JC82M24N7P9Q2", seedStamps },
+        storage,
+      ),
+      { ok: false, reason: "not-given" },
+    );
+    const regiven = attemptGiveStamp(
+      {
+        giverKey: "alex",
+        giverUsername: "Alex Morgan",
+        recipientKey: "JC82M24N7P9Q2",
+        seedStamps,
+      },
+      storage,
+    );
+    assert.equal(regiven.ok, true);
+    assert.equal(hasGivenStamp("alex", "JC82M24N7P9Q2", seedStamps, storage), true);
+
+    // 2. Removing a pre-seeded Stamp suppresses the seed entry and allows re-giving later.
+    savePersonalStamp("FM64R8T2V5W9", DEFAULT_STAMP_DESIGN, storage);
+    assert.equal(
+      hasGivenStamp("FM64R8T2V5W9", "JC82M24N7P9Q2", seedStamps, storage),
+      true,
+    );
+    const removedSeed = removeStamp(
+      {
+        giverKey: "FM64R8T2V5W9",
+        recipientKey: "JC82M24N7P9Q2",
+        seedStamps,
+      },
+      storage,
+    );
+    assert.deepEqual(removedSeed, { ok: true });
+    assert.equal(
+      hasGivenStamp("FM64R8T2V5W9", "JC82M24N7P9Q2", seedStamps, storage),
+      false,
+    );
+    assert.deepEqual(
+      getReceivedStamps("JC82M24N7P9Q2", seedStamps, storage).map(
+        (stamp) => stamp.giverKey,
+      ),
+      ["alex", "RR93X7KL2MBN4"],
+    );
+
+    const regivenSeed = attemptGiveStamp(
+      {
+        giverKey: "FM64R8T2V5W9",
+        giverUsername: "Floyd Miles",
+        recipientKey: "JC82M24N7P9Q2",
+        seedStamps,
+      },
+      storage,
+    );
+    assert.equal(regivenSeed.ok, true);
+    assert.equal(
+      hasGivenStamp("FM64R8T2V5W9", "JC82M24N7P9Q2", seedStamps, storage),
+      true,
+    );
   });
 });

@@ -6,10 +6,12 @@ import StampArtwork from "./StampArtwork";
 export default function StampHistoryModal({
   isOpen,
   isOwnProfile = true,
+  ownKey = "",
   receivedStamps = [],
   hasPersonalStamp = false,
   onClose,
   onOpenCreateStamp,
+  onRemoveStamp,
   onGiverClick,
 }) {
   useEffect(() => {
@@ -74,11 +76,27 @@ export default function StampHistoryModal({
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {receivedStamps.map((stamp) => {
                 const attribution = `by @${stamp.giverHandle}`;
+                const canRemoveThisStamp =
+                  !isOwnProfile &&
+                  Boolean(onRemoveStamp) &&
+                  Boolean(ownKey) &&
+                  stamp.giverKey === ownKey;
                 return (
                   <li
-                    className="flex min-h-[140px] flex-col items-center justify-center rounded-xl border border-[#EFEFF4] bg-[#FAFAFC] px-3 py-4 text-center dark:border-[#322C42] dark:bg-[#1E1A2A]"
+                    className="relative flex min-h-[140px] flex-col items-center justify-center rounded-xl border border-[#EFEFF4] bg-[#FAFAFC] px-3 py-4 text-center dark:border-[#322C42] dark:bg-[#1E1A2A]"
                     key={stamp.id}
                   >
+                    {canRemoveThisStamp && (
+                      <button
+                        aria-label="Remove your stamp"
+                        className="absolute top-2 right-2 inline-flex size-6 cursor-pointer items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#6B7280] transition hover:border-[#E11D48]/35 hover:bg-[#FFF1F2] hover:text-[#BE123C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-[#3A344D] dark:bg-[#14121D] dark:text-[#9CA3AF] dark:hover:border-[#FB7185]/40 dark:hover:bg-[#2A131C] dark:hover:text-[#FDA4AF]"
+                        onClick={onRemoveStamp}
+                        title="Remove your stamp"
+                        type="button"
+                      >
+                        <X aria-hidden="true" className="size-3" strokeWidth={2.3} />
+                      </button>
+                    )}
                     <StampArtwork design={stamp.design} size={86} />
                     {onGiverClick ? (
                       <button

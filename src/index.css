@@ -60,6 +60,11 @@
       Roboto,
       sans-serif;
   }
+
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
 }
 
 /* Корректная обработка браузерного автозаполнения (Autofill) для обеих тем */

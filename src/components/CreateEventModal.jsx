@@ -12,9 +12,9 @@ import {
   X,
 } from 'lucide-react';
 import { EVENT_TYPES } from '../data/eventTypes';
+import ImageCropDialog from './events/ImageCropDialog';
 
 const STEPS = ['Basics', 'Date & time', 'Location', 'People', 'Review'];
-const MAX_EVENT_PHOTO_BYTES = 1024 * 1024;
 const ALLOWED_EVENT_PHOTO_TYPES = new Set([
   'image/jpeg',
   'image/png',
@@ -75,9 +75,6 @@ function formatEventDate(date) {
 function getEventPhotoValidationError(file) {
   if (!ALLOWED_EVENT_PHOTO_TYPES.has(file.type)) {
     return 'Choose a JPEG, PNG, WebP, or GIF image.';
-  }
-  if (file.size > MAX_EVENT_PHOTO_BYTES) {
-    return 'Event photos must be 1 MiB or smaller.';
   }
   return '';
 }
@@ -505,6 +502,7 @@ export default function CreateEventModal({
   const [locationMode, setLocationMode] = useState('choose');
   const [formData, setFormData] = useState(() => ({ ...EMPTY_EVENT_FORM }));
   const [photoName, setPhotoName] = useState('');
+  const [cropDraft, setCropDraft] = useState(null);
   const [createdEvent, setCreatedEvent] = useState(null);
   const [picker, setPicker] = useState(null);
   const [calendarMonth, setCalendarMonth] = useState(() => {
@@ -527,6 +525,7 @@ export default function CreateEventModal({
     setLocationMode('choose');
     setFormData({ ...EMPTY_EVENT_FORM });
     setPhotoName('');
+    setCropDraft(null);
     setCreatedEvent(null);
     setPicker(null);
     setFocusedField('');
@@ -542,14 +541,15 @@ export default function CreateEventModal({
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
-        if (picker) setPicker(null);
+        if (cropDraft) setCropDraft(null);
+        else if (picker) setPicker(null);
         else handleClose();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleClose, isOpen, picker]);
+  }, [cropDraft, handleClose, isOpen, picker]);
 
   if (!isOpen) return null;
 
@@ -646,25 +646,20 @@ export default function CreateEventModal({
         coordinates = [latitude, longitude];
       }
 
-      const photoError = formData.photo
-        ? getEventPhotoValidationError(formData.photo)
-        : '';
-      if (photoError) {
-        setValidationError(photoError);
-        return;
-      }
-
-      const photo = formData.photo
-        ? await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => {
-              if (typeof reader.result === 'string') resolve(reader.result);
-              else reject(new Error('The selected event photo could not be read.'));
-            };
-            reader.onerror = () => reject(new Error('The selected event photo could not be read.'));
-            reader.readAsDataURL(formData.photo);
-          })
-        : null;
+      const photo =
+        typeof formData.photo === 'string'
+          ? formData.photo
+          : formData.photo
+            ? await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                  if (typeof reader.result === 'string') resolve(reader.result);
+                  else reject(new Error('The selected event photo could not be read.'));
+                };
+                reader.onerror = () => reject(new Error('The selected event photo could not be read.'));
+                reader.readAsDataURL(formData.photo);
+              })
+            : null;
       const eventPayload = {
         title: formData.title.trim(),
         description: formData.description.trim() || null,
@@ -1003,20 +998,53 @@ export default function CreateEventModal({
                       id="event-photo"
                       onChange={(event) => {
                         const file = event.target.files?.[0];
+                        event.target.value = '';
                         if (!file) return;
                         const photoError = getEventPhotoValidationError(file);
                         if (photoError) {
                           setValidationError(photoError);
-                          event.target.value = '';
                           return;
                         }
-                        setPhotoName(file.name);
-                        handleChange('photo', file);
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setValidationError('');
+                            setCropDraft({ src: reader.result, name: file.name });
+                          }
+                        };
+                        reader.onerror = () => setValidationError('The selected event photo could not be read.');
+                        reader.readAsDataURL(file);
                       }}
                       style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap', border: 0 }}
                       type="file"
                     />
                   </label>
+                  {typeof formData.photo === 'string' && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                      <img
+                        alt="Event preview"
+                        className="h-14 w-24 shrink-0 rounded-lg object-cover"
+                        src={formData.photo}
+                      />
+                      <button
+                        className="h-7 rounded-full border border-[#d6d8dd] px-3 text-[11px] font-medium text-[#333] transition hover:border-[#ff7fc0] dark:border-white/20 dark:text-white"
+                        onClick={() => setCropDraft({ src: formData.photo, name: photoName || 'Event photo' })}
+                        type="button"
+                      >
+                        Adjust crop
+                      </button>
+                      <button
+                        className="h-7 rounded-full border border-[#d6d8dd] px-3 text-[11px] font-medium text-[#e65a9c] transition hover:border-[#ff7fc0] dark:border-white/20"
+                        onClick={() => {
+                          setPhotoName('');
+                          handleChange('photo', null);
+                        }}
+                        type="button"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
                 </div>
               </>
             )}
@@ -1531,6 +1559,19 @@ export default function CreateEventModal({
             </section>
           )}
         </div>
+      )}
+      {cropDraft && (
+        <ImageCropDialog
+          isDark={isDark}
+          onCancel={() => setCropDraft(null)}
+          onConfirm={(dataUrl) => {
+            setPhotoName(cropDraft.name);
+            handleChange('photo', dataUrl);
+            setCropDraft(null);
+          }}
+          src={cropDraft.src}
+          title="Adjust event photo"
+        />
       )}
     </div>,
     document.body,
