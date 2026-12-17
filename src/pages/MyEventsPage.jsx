@@ -17,15 +17,23 @@ import {
 import AppHeader from "../components/AppHeader";
 import ExploreMap from "../components/ExploreMap";
 import EventDateTimeFields from "../components/events/EventDateTimeFields";
+import {
+  EventAudienceBadge,
+  EventCategoryBadge,
+  LgbtFriendlyHelpIcon,
+} from "../components/events/EventAudienceBadge";
 import EventTypeSelect from "../components/events/EventTypeSelect";
 import ImageCropDialog from "../components/events/ImageCropDialog";
 import { POZNAN_CENTER } from "../data/demoEvents";
 import { EVENT_TYPES } from "../data/eventTypes";
 import {
+  getEventAudienceLabel,
   getEventCapacity,
+  getEventCategoryLabel,
   getEventLocation,
   getEventParticipantCount,
   getEventSchedule,
+  getNextExclusiveAudience,
 } from "../components/events/eventUtils";
 import EventParticipantsList from "../components/events/EventParticipantsList";
 
@@ -41,10 +49,13 @@ function EventSummary({ event, isDark, history = false }) {
 
   return (
     <div className={`min-w-0 flex-1 rounded-xl p-3 sm:p-4 ${isDark ? "bg-[#1b222c]" : "bg-gray-100"}`}>
-      <p className="text-[10px] font-semibold text-[#ff65ac]">
-        {event.category || event.type || "Event"}
-      </p>
-      <h3 className="mt-2 text-sm font-bold sm:text-base">{event.title}</h3>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <EventCategoryBadge event={event} isDark={isDark} />
+        <EventAudienceBadge event={event} isDark={isDark} />
+      </div>
+      <h3 className="mt-2 text-sm font-bold break-words [overflow-wrap:anywhere] sm:text-base">
+        {event.title}
+      </h3>
       <div className={`mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] sm:text-xs ${mutedText}`}>
         <span className="flex items-center gap-1">
           <CalendarDays size={12} />
@@ -63,7 +74,7 @@ function EventSummary({ event, isDark, history = false }) {
       </p>
       <p className={`mt-2 text-[10px] sm:text-xs ${mutedText}`}>
         {participants} {history ? "attendees" : ` / ${getEventCapacity(event)} people`}
-        {event.womenOnly ? " · Women only" : ""}
+        {` · ${getEventAudienceLabel(event)}`}
         {" · Hosted by "}
         {event.host || (event.createdByUser ? "You" : "Event host")}
       </p>
@@ -118,9 +129,10 @@ function EventEditDialog({ event, error, isDark, isSaving, onClose, onSave }) {
     date: event.date || "",
     time: event.time || "",
     address: event.address || "",
-    category: event.category || event.type || "",
+    category: getEventCategoryLabel(event),
     people: event.people || String(event.maxParticipants || ""),
-    womenOnly: event.womenOnly || false,
+    womenOnly: Boolean(event.womenOnly),
+    lgbtFriendly: !event.womenOnly && Boolean(event.lgbtFriendly),
     comments: event.comments || "",
     lat: event.lat ?? POZNAN_CENTER[0],
     lng: event.lng ?? POZNAN_CENTER[1],
@@ -138,6 +150,11 @@ function EventEditDialog({ event, error, isDark, isSaving, onClose, onSave }) {
   }`;
 
   const update = (field, value) => setValues((current) => ({ ...current, [field]: value }));
+  const toggleAudience = (field) =>
+    setValues((current) => ({
+      ...current,
+      ...getNextExclusiveAudience(current, field),
+    }));
   const handlePhotoFile = (file) => {
     if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
@@ -292,7 +309,7 @@ function EventEditDialog({ event, error, isDark, isSaving, onClose, onSave }) {
             {locationError && <span className="text-[10px] text-red-500">{locationError}</span>}
           </div>
           <label className="grid gap-1 text-xs font-medium">
-            Event type
+            Event category
             <EventTypeSelect
               id={`edit-event-type-${event.id}`}
               isDark={isDark}
@@ -316,24 +333,48 @@ function EventEditDialog({ event, error, isDark, isSaving, onClose, onSave }) {
             />
           </label>
         ))}
-        <div className={`flex h-11 self-end items-center justify-between rounded-xl border px-3 text-xs font-medium ${
-          isDark ? "border-[#69495c] bg-[#382a35]" : "border-[#efd3df] bg-white/80"
-        }`}>
-          <span>Women only</span>
-          <button
-            aria-checked={values.womenOnly}
-            aria-label="Women only"
-            className={`relative h-5 w-10 shrink-0 rounded-full transition ${
-              values.womenOnly ? "bg-[#ff65ac]" : "bg-gray-300 dark:bg-[#343c47]"
-            }`}
-            onClick={() => update("womenOnly", !values.womenOnly)}
-            role="switch"
-            type="button"
-          >
-            <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${
-              values.womenOnly ? "left-[22px]" : "left-0.5"
-            }`} />
-          </button>
+        <div className="grid gap-2 sm:col-span-2 sm:grid-cols-2">
+          <div className={`flex h-11 items-center justify-between rounded-xl border px-3 text-xs font-medium ${
+            isDark ? "border-[#69495c] bg-[#382a35]" : "border-[#efd3df] bg-white/80"
+          }`}>
+            <span>Women only</span>
+            <button
+              aria-checked={values.womenOnly}
+              aria-label="Women only"
+              className={`relative h-5 w-10 shrink-0 cursor-pointer rounded-full transition ${
+                values.womenOnly ? "bg-[#ff65ac]" : "bg-gray-300 dark:bg-[#343c47]"
+              }`}
+              onClick={() => toggleAudience("womenOnly")}
+              role="switch"
+              type="button"
+            >
+              <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${
+                values.womenOnly ? "left-[22px]" : "left-0.5"
+              }`} />
+            </button>
+          </div>
+          <div className={`flex h-11 items-center justify-between rounded-xl border px-3 text-xs font-medium ${
+            isDark ? "border-[#69495c] bg-[#382a35]" : "border-[#efd3df] bg-white/80"
+          }`}>
+            <span className="inline-flex items-center gap-1.5">
+              <span>LGBT-friendly</span>
+              <LgbtFriendlyHelpIcon isDark={isDark} size={14} />
+            </span>
+            <button
+              aria-checked={values.lgbtFriendly}
+              aria-label="LGBT-friendly"
+              className={`relative h-5 w-10 shrink-0 cursor-pointer rounded-full transition ${
+                values.lgbtFriendly ? "bg-[#a855f7]" : "bg-gray-300 dark:bg-[#343c47]"
+              }`}
+              onClick={() => toggleAudience("lgbtFriendly")}
+              role="switch"
+              type="button"
+            >
+              <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${
+                values.lgbtFriendly ? "left-[22px]" : "left-0.5"
+              }`} />
+            </button>
+          </div>
         </div>
         <label className="grid gap-1 text-xs font-medium sm:col-span-2">
           Description
@@ -431,16 +472,19 @@ function EventDetailsDialog({ accessToken, event, isDark, onClose, onOpenProfile
   return (
     <Dialog isDark={isDark} labelledBy="event-details-title" onClose={onClose} title="Event details">
       <EventSummary event={event} isDark={isDark} />
-      {event.description && <p className={`mt-4 text-sm leading-relaxed ${mutedText}`}>{event.description}</p>}
+      {event.description && (
+        <p className={`mt-4 text-sm leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere] ${mutedText}`}>
+          {event.description}
+        </p>
+      )}
       {event.comments && (
-        <p className={`mt-4 border-t border-current/10 pt-4 text-sm ${mutedText}`}>
+        <p className={`mt-4 border-t border-current/10 pt-4 text-sm whitespace-pre-line break-words [overflow-wrap:anywhere] ${mutedText}`}>
           <span className="font-semibold text-current">Additional comments: </span>
           {event.comments}
         </p>
       )}
       <EventParticipantsList
         accessToken={accessToken}
-        audience={event.womenOnly ? "Women only" : "All genders"}
         eventId={event.id}
         host={event.host}
         isDark={isDark}
