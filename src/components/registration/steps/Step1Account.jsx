@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { PrimaryButton, StepHeading } from "../RegistrationUI";
 import { apiRequest } from "../../../api";
 
@@ -8,6 +9,8 @@ const Step1Account = ({ onNext, onShowLogin, initialData }) => {
   );
   const [isRequestingCode, setIsRequestingCode] = useState(false);
   const [requestError, setRequestError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [errors, setErrors] = useState({
     email: "",
@@ -160,13 +163,26 @@ const Step1Account = ({ onNext, onShowLogin, initialData }) => {
               </svg>
             </span>
             <input
-              type="password"
+              type={showPassword ? "text" : "password"}
               name="password"
-              className="w-full border-0 bg-transparent text-[15px] font-normal text-ink outline-none dark:text-white"
+              className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-normal text-ink outline-none dark:text-white"
               placeholder="••••••••"
               value={formData.password}
               onChange={handleChange}
             />
+            <button
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="flex shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#777] transition-colors hover:text-ink dark:text-white/60 dark:hover:text-white"
+              onClick={() => setShowPassword((visible) => !visible)}
+              type="button"
+            >
+              {showPassword ? (
+                <EyeOff className="size-[18px]" />
+              ) : (
+                <Eye className="size-[18px]" />
+              )}
+            </button>
           </div>
           <span className="block min-h-[18px] text-[13px] leading-[18px] text-danger">
             {errors.password}
@@ -201,13 +217,26 @@ const Step1Account = ({ onNext, onShowLogin, initialData }) => {
               </svg>
             </span>
             <input
-              type="password"
+              type={showConfirmPassword ? "text" : "password"}
               name="confirmPassword"
-              className="w-full border-0 bg-transparent text-[15px] font-normal text-ink outline-none dark:text-white"
+              className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-normal text-ink outline-none dark:text-white"
               placeholder="••••••••"
               value={formData.confirmPassword}
               onChange={handleChange}
             />
+            <button
+              aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+              aria-pressed={showConfirmPassword}
+              className="flex shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#777] transition-colors hover:text-ink dark:text-white/60 dark:hover:text-white"
+              onClick={() => setShowConfirmPassword((visible) => !visible)}
+              type="button"
+            >
+              {showConfirmPassword ? (
+                <EyeOff className="size-[18px]" />
+              ) : (
+                <Eye className="size-[18px]" />
+              )}
+            </button>
           </div>
           <span className="block min-h-[18px] text-[13px] leading-[18px] text-danger">
             {errors.confirmPassword}

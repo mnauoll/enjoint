@@ -693,7 +693,10 @@ function cloneMockProfile(profile, memberRef) {
     wallPosts: (profile.wallPosts || []).map((post) => ({
       ...post,
       reactions: cloneReactions(post.reactions),
-      replies: (post.replies || []).map((reply) => ({ ...reply })),
+      replies: (post.replies || []).map((reply) => ({
+        ...reply,
+        reactions: cloneReactions(reply.reactions),
+      })),
     })),
     receivedStamps: (profile.receivedStamps || []).map((stamp) => ({ ...stamp })),
     stampDesign: profile.stampDesign ? { ...profile.stampDesign } : null,

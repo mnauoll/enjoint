@@ -60,6 +60,11 @@
       Roboto,
       sans-serif;
   }
+
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
 }
 
 /* Корректная обработка браузерного автозаполнения (Autofill) для обеих тем */
@@ -96,4 +101,13 @@
   background-color: #ff7fc0 !important;
   color: #171717 !important;
   outline: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

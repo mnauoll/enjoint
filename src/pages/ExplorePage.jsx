@@ -9,8 +9,10 @@ import EventDetailsPanel from '../components/events/EventDetailsPanel';
 import EventJoinedDialog from '../components/events/EventJoinedDialog';
 import {
   getEventCapacity,
-  getEventDate,
+  getEventCategoryLabel,
   getEventParticipantCount,
+  isFemaleGender,
+  matchesEventFilters,
 } from '../components/events/eventUtils';
 import { DEMO_FRIENDS } from '../data/demoFriends';
 
@@ -68,9 +70,10 @@ export default function ExplorePage({
   const [localEvents, setLocalEvents] = useState(DEMO_EVENTS);
   const events = propEvents ?? localEvents;
   const [filters, setFilters] = useState({
-    category: '',
+    categories: [],
     friendsOnly: false,
     womenOnly: false,
+    lgbtFriendly: false,
     startDate: '',
     endDate: '',
   });
@@ -82,30 +85,21 @@ export default function ExplorePage({
   const [pendingJoinEventId, setPendingJoinEventId] = useState(null);
   const [eventActionError, setEventActionError] = useState("");
   const [joinedEvent, setJoinedEvent] = useState(null);
-  const filteredEvents = events.filter((event) => {
-    if (filters.category && (event.category || event.type) !== filters.category) return false;
-    if (
-      filters.friendsOnly &&
-      !DEMO_FRIEND_NAMES.has(String(event.host || '').trim().toLowerCase())
-    ) {
-      return false;
-    }
-    if (filters.womenOnly && !event.womenOnly) return false;
-
-    if (filters.startDate || filters.endDate) {
-      const eventDate = getEventDate(event);
-      if (!eventDate) return false;
-      const startDate = filters.startDate ? new Date(`${filters.startDate}T00:00:00`) : null;
-      const endDate = filters.endDate ? new Date(`${filters.endDate}T00:00:00`) : null;
-      eventDate.setHours(0, 0, 0, 0);
-      if (startDate && eventDate < startDate) return false;
-      if (endDate && eventDate > endDate) return false;
-    }
-
-    return true;
-  });
+  const canFilterWomenOnly = isFemaleGender(user?.gender);
+  const effectiveFilters = canFilterWomenOnly
+    ? filters
+    : { ...filters, womenOnly: false };
+  const filteredEvents = events.filter((event) =>
+    matchesEventFilters(event, effectiveFilters, {
+      friendNames: DEMO_FRIEND_NAMES,
+      userGender: user?.gender,
+    }),
+  );
 
   const handleEventFilterChange = (field, value) => {
+    if (field === 'womenOnly' && !canFilterWomenOnly) {
+      return;
+    }
     setFilters((currentFilters) => {
       const nextFilters = { ...currentFilters, [field]: value };
       if (
@@ -129,9 +123,10 @@ export default function ExplorePage({
 
   const handleClearEventFilters = () => {
     setFilters({
-      category: '',
+      categories: [],
       friendsOnly: false,
       womenOnly: false,
+      lgbtFriendly: false,
       startDate: '',
       endDate: '',
     });
@@ -317,9 +312,13 @@ export default function ExplorePage({
       return propOnCreatedEvent(eventPayload);
     }
 
+    const womenOnly = Boolean(eventPayload.womenOnly);
     const localEvent = {
       ...eventPayload,
       id: Date.now(),
+      category: getEventCategoryLabel(eventPayload),
+      womenOnly,
+      lgbtFriendly: !womenOnly && Boolean(eventPayload.lgbtFriendly),
       maxParticipants: Number(eventPayload.people),
       people: `${eventPayload.people} persons`,
       image: eventPayload.photo,
@@ -426,7 +425,7 @@ export default function ExplorePage({
           isDark={isDark}
           action="filters"
           onToggleTheme={toggleTheme}
-          filters={filters}
+          filters={effectiveFilters}
           onFilterChange={handleEventFilterChange}
           onClearFilters={handleClearEventFilters}
           onCitySelect={(coordinates) => {
