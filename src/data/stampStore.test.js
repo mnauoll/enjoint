@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { MOCK_PROFILES, resolveMemberProfile } from "./mockProfiles.js";
 import {
+  DEFAULT_STAMP_BORDER_STYLE,
   DEFAULT_STAMP_DESIGN,
+  DEFAULT_STAMP_SHAPE,
   attemptGiveStamp,
   getDemoSeedStampsForMember,
   getPersonalStamp,
@@ -10,7 +12,9 @@ import {
   getStampGiverProfileTarget,
   giveStamp,
   hasGivenStamp,
+  normalizeStampBorderStyle,
   normalizeStampDesign,
+  normalizeStampShape,
   removeStamp,
   savePersonalStamp,
   savePersonalStampAndGive,
@@ -54,6 +58,8 @@ describe("stampStore personal signature Stamp", () => {
     assert.equal(saved.bgColor, "#FFE4E6");
     assert.equal(saved.iconColor, "#E11D48");
     assert.equal(saved.borderColor, "#FB7185");
+    assert.equal(saved.borderStyle, "dashed");
+    assert.equal(saved.shape, "scalloped");
     assert.equal("title" in saved, false);
     assert.equal("name" in saved, false);
     assert.equal(typeof saved.updatedAt, "string");
@@ -82,27 +88,49 @@ describe("stampStore personal signature Stamp", () => {
         bgColor: "#EEF2FF",
         iconColor: "#4F46E5",
         borderColor: "#6366F1",
+        borderStyle: "solid",
+        shape: "circle",
       },
       storage,
     );
 
     assert.deepEqual(getPersonalStamp("alex", storage), edited);
     assert.equal(getPersonalStamp("alex", storage).iconId, "icon-park-outline-diamond");
+    assert.equal(getPersonalStamp("alex", storage).borderStyle, "solid");
+    assert.equal(getPersonalStamp("alex", storage).shape, "circle");
   });
 
-  it("normalizes invalid icons and colors to defaults", () => {
+  it("normalizes invalid icons, colors, border styles, and shapes to defaults", () => {
+    assert.equal(DEFAULT_STAMP_BORDER_STYLE, "dashed");
+    assert.equal(normalizeStampBorderStyle("solid"), "solid");
+    assert.equal(normalizeStampBorderStyle(" SOLID "), "solid");
+    assert.equal(normalizeStampBorderStyle("dashed"), "dashed");
+    assert.equal(normalizeStampBorderStyle("dotted"), "dashed");
+    assert.equal(normalizeStampBorderStyle(null, "solid"), "solid");
+
+    assert.equal(DEFAULT_STAMP_SHAPE, "scalloped");
+    assert.equal(normalizeStampShape("circle"), "circle");
+    assert.equal(normalizeStampShape(" CIRCLE "), "circle");
+    assert.equal(normalizeStampShape("scalloped"), "scalloped");
+    assert.equal(normalizeStampShape("square"), "scalloped");
+    assert.equal(normalizeStampShape(undefined, "circle"), "circle");
+
     assert.deepEqual(
       normalizeStampDesign({
         iconId: "unknown-icon",
         bgColor: "bad",
         iconColor: "#abc",
         borderColor: null,
+        borderStyle: "wavy",
+        shape: "hexagon",
       }),
       {
         iconId: DEFAULT_STAMP_DESIGN.iconId,
         bgColor: DEFAULT_STAMP_DESIGN.bgColor,
         iconColor: "#AABBCC",
         borderColor: DEFAULT_STAMP_DESIGN.borderColor,
+        borderStyle: DEFAULT_STAMP_DESIGN.borderStyle,
+        shape: DEFAULT_STAMP_DESIGN.shape,
       },
     );
   });
@@ -167,6 +195,8 @@ describe("stampStore received Stamps and dynamic re-rendering", () => {
         bgColor: "#E0F2FE",
         iconColor: "#0284C7",
         borderColor: "#0369A1",
+        borderStyle: "solid",
+        shape: "circle",
       },
       storage,
     );
@@ -179,6 +209,8 @@ describe("stampStore received Stamps and dynamic re-rendering", () => {
       bgColor: "#E0F2FE",
       iconColor: "#0284C7",
       borderColor: "#0369A1",
+      borderStyle: "solid",
+      shape: "circle",
     });
     assert.deepEqual(floydStamp.design, janeStamp.design);
   });
@@ -275,6 +307,8 @@ describe("stampStore received Stamps and dynamic re-rendering", () => {
       bgColor: "#FDEAE9",
       iconColor: "#B93842",
       borderColor: "#B93842",
+      borderStyle: "dashed",
+      shape: "scalloped",
     });
   });
 
@@ -385,6 +419,8 @@ describe("stampStore giving workflow (Ticket 08)", () => {
       bgColor: "#FDEAE9",
       iconColor: "#A8245B",
       borderColor: "#A8245B",
+      borderStyle: "dashed",
+      shape: "scalloped",
     };
 
     // Pending create-then-give saves the personal Stamp and immediately gives it to Jane.
@@ -413,6 +449,8 @@ describe("stampStore giving workflow (Ticket 08)", () => {
       bgColor: "#3B62C6",
       iconColor: "#FF813E",
       borderColor: "#FF813E",
+      borderStyle: "solid",
+      shape: "circle",
     };
     savePersonalStamp("alex", updatedDesign, storage);
 

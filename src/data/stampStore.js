@@ -9,12 +9,82 @@ const PERSONAL_STAMP_PREFIX = "enjoint-personal-stamp:";
 const RECEIVED_STAMPS_PREFIX = "enjoint-received-stamps:";
 const STAMPS_CHANGE_EVENT = "enjoint-stamps-changed";
 
+export const STAMP_BORDER_STYLES = ["dashed", "solid"];
+export const DEFAULT_STAMP_BORDER_STYLE = "dashed";
+
+export const STAMP_SHAPES = ["scalloped", "circle"];
+export const DEFAULT_STAMP_SHAPE = "scalloped";
+
 export const DEFAULT_STAMP_DESIGN = {
   iconId: DEFAULT_STAMP_ICON_ID,
   bgColor: "#FFF0D9",
   iconColor: "#FF813E",
   borderColor: "#FF813E",
+  borderStyle: DEFAULT_STAMP_BORDER_STYLE,
+  shape: DEFAULT_STAMP_SHAPE,
 };
+
+export function normalizeStampBorderStyle(
+  value,
+  fallback = DEFAULT_STAMP_BORDER_STYLE,
+) {
+  const normalizedFallback =
+    typeof fallback === "string" &&
+    STAMP_BORDER_STYLES.includes(fallback.trim().toLowerCase())
+      ? fallback.trim().toLowerCase()
+      : DEFAULT_STAMP_BORDER_STYLE;
+
+  if (typeof value !== "string") {
+    return normalizedFallback;
+  }
+
+  const candidate = value.trim().toLowerCase();
+  return STAMP_BORDER_STYLES.includes(candidate)
+    ? candidate
+    : normalizedFallback;
+}
+
+export function normalizeStampShape(
+  value,
+  fallback = DEFAULT_STAMP_SHAPE,
+) {
+  const normalizedFallback =
+    typeof fallback === "string" &&
+    STAMP_SHAPES.includes(fallback.trim().toLowerCase())
+      ? fallback.trim().toLowerCase()
+      : DEFAULT_STAMP_SHAPE;
+
+  if (typeof value !== "string") {
+    return normalizedFallback;
+  }
+
+  const candidate = value.trim().toLowerCase();
+  return STAMP_SHAPES.includes(candidate) ? candidate : normalizedFallback;
+}
+
+export function buildScallopCirclePath(cx, cy, outerR, innerR, lobes = 32) {
+  const step = (Math.PI * 2) / lobes;
+  const points = [];
+  for (let i = 0; i < lobes; i += 1) {
+    const startAngle = i * step;
+    const midAngle = startAngle + step / 2;
+    const endAngle = startAngle + step;
+
+    const x1 = cx + Math.cos(startAngle) * innerR;
+    const y1 = cy + Math.sin(startAngle) * innerR;
+    const cx1 = cx + Math.cos(midAngle) * outerR;
+    const cy1 = cy + Math.sin(midAngle) * outerR;
+    const x2 = cx + Math.cos(endAngle) * innerR;
+    const y2 = cy + Math.sin(endAngle) * innerR;
+
+    if (i === 0) {
+      points.push(`M ${x1.toFixed(2)} ${y1.toFixed(2)}`);
+    }
+    points.push(`Q ${cx1.toFixed(2)} ${cy1.toFixed(2)} ${x2.toFixed(2)} ${y2.toFixed(2)}`);
+  }
+  points.push("Z");
+  return points.join(" ");
+}
 
 const DEMO_SEED_STAMPS = [
   {
@@ -167,6 +237,14 @@ export function normalizeStampDesign(raw, fallback = DEFAULT_STAMP_DESIGN) {
       fallback?.borderColor,
       DEFAULT_STAMP_DESIGN.borderColor,
     ),
+    borderStyle: normalizeStampBorderStyle(
+      fallback?.borderStyle,
+      DEFAULT_STAMP_DESIGN.borderStyle,
+    ),
+    shape: normalizeStampShape(
+      fallback?.shape,
+      DEFAULT_STAMP_DESIGN.shape,
+    ),
   };
 
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -181,6 +259,11 @@ export function normalizeStampDesign(raw, fallback = DEFAULT_STAMP_DESIGN) {
     bgColor: normalizeHexColor(raw.bgColor, safeFallback.bgColor),
     iconColor: normalizeHexColor(raw.iconColor, safeFallback.iconColor),
     borderColor: normalizeHexColor(raw.borderColor, safeFallback.borderColor),
+    borderStyle: normalizeStampBorderStyle(
+      raw.borderStyle,
+      safeFallback.borderStyle,
+    ),
+    shape: normalizeStampShape(raw.shape, safeFallback.shape),
   };
 }
 
@@ -309,6 +392,8 @@ function resolveReceiptDesign(receipt, storage) {
       bgColor: livePersonalStamp.bgColor,
       iconColor: livePersonalStamp.iconColor,
       borderColor: livePersonalStamp.borderColor,
+      borderStyle: livePersonalStamp.borderStyle,
+      shape: livePersonalStamp.shape,
     };
   }
   return normalizeStampDesign(receipt.fallbackDesign);
