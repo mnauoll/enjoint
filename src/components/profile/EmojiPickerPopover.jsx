@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { EMOJI_CATEGORIES } from "../../data/emojiCatalog";
 
-export default function EmojiPickerPopover({ onSelect }) {
+export default function EmojiPickerPopover({ align = "left", onSelect }) {
   const [activeCategoryId, setActiveCategoryId] = useState(
     EMOJI_CATEGORIES[0].id,
   );
@@ -39,7 +39,9 @@ export default function EmojiPickerPopover({ onSelect }) {
   return (
     <div
       aria-label="Choose emoji to insert"
-      className="absolute bottom-full left-0 z-30 mb-2 flex w-[288px] max-w-[calc(100vw-2.5rem)] flex-col rounded-2xl border border-[#F3DCE9] bg-white p-2.5 shadow-[0_14px_36px_rgba(0,0,0,0.16)] sm:w-[308px] dark:border-[#322C42] dark:bg-[#1A1925] dark:shadow-[0_16px_40px_rgba(0,0,0,0.58)]"
+      className={`absolute bottom-full ${
+        align === "right" ? "right-0" : "left-0"
+      } z-30 mb-2 flex w-[288px] max-w-[calc(100vw-2.5rem)] flex-col rounded-2xl border border-[#F3DCE9] bg-white p-2.5 shadow-[0_14px_36px_rgba(0,0,0,0.16)] sm:w-[308px] dark:border-[#322C42] dark:bg-[#1A1925] dark:shadow-[0_16px_40px_rgba(0,0,0,0.58)]`}
       role="dialog"
     >
       {/* Search bar */}

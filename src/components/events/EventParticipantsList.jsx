@@ -19,9 +19,8 @@ function ParticipantAvatar({ name, photo, isDark }) {
     ) : (
       <span
         aria-hidden="true"
-        className={`flex size-9 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-          isDark ? "bg-[#3a2938] text-[#ff9acb]" : "bg-[#ffe5f1] text-[#b83272]"
-        }`}
+        className={`flex size-9 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${isDark ? "bg-[#3a2938] text-[#ff9acb]" : "bg-[#ffe5f1] text-[#b83272]"
+          }`}
       >
         {initials}
       </span>
@@ -34,7 +33,6 @@ export default function EventParticipantsList({
   eventId,
   host,
   isDark,
-  audience,
   onOpenProfile,
   participantCount,
 }) {
@@ -77,23 +75,23 @@ export default function EventParticipantsList({
   const displayedParticipants =
     participants.length > 0
       ? participants.map((participant, index) => ({
-          id: participant.friendId || `${participant.username || "member"}-${index}`,
-          friendId: participant.friendId || null,
-          username: participant.username?.trim() || "Enjoint member",
-          name: participant.username?.trim() || "Enjoint member",
-          photo: participant.photo || null,
-        }))
+        id: participant.friendId || `${participant.username || "member"}-${index}`,
+        friendId: participant.friendId || null,
+        username: participant.username?.trim() || "Enjoint member",
+        name: participant.username?.trim() || "Enjoint member",
+        photo: participant.photo || null,
+      }))
       : displayedCount > 0
         ? [
-            {
-              id: "host",
-              friendId: null,
-              username: host || "Event host",
-              name: host || "Event host",
-              photo: null,
-              isPlaceholder: !host || host === "Event host",
-            },
-          ]
+          {
+            id: "host",
+            friendId: null,
+            username: host || "Event host",
+            name: host || "Event host",
+            photo: null,
+            isPlaceholder: !host || host === "Event host",
+          },
+        ]
         : [];
 
   return (
@@ -156,7 +154,7 @@ export default function EventParticipantsList({
         <p className="mt-2 text-xs text-current/60">No participants yet.</p>
       )}
       <p className={`mt-2 text-[10px] ${isDark ? "text-white/55" : "text-gray-500"}`}>
-        {audience} · Ages 18+
+        Ages 18+
       </p>
     </section>
   );

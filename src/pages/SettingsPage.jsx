@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import AppHeader from "../components/AppHeader";
 import InterestIcon from "../components/InterestIcon";
+import ImageCropDialog from "../components/events/ImageCropDialog";
 import BannerChooserModal from "../components/settings/BannerChooserModal";
 import CanvasColorPickerModal from "../components/settings/CanvasColorPickerModal";
 import ProfileAppearanceCard from "../components/settings/ProfileAppearanceCard";
@@ -28,7 +29,9 @@ import {
   getProfileUserKey,
   hasAppearanceChanges,
   hasBackendProfileChanges,
+  saveFacebookProfile,
   saveProfileCustomization,
+  withFacebookProfile,
 } from "../data/profileStore";
 import { addNotification } from "../notifications";
 
@@ -43,6 +46,8 @@ function getProfileFromUser(user) {
       : [],
     instagram: user?.instagramHandle || "",
     instagramConnected: Boolean(user?.instagramConnected),
+    facebook: user?.facebookHandle || "",
+    facebookConnected: Boolean(user?.facebookConnected),
     photo: user?.photo || "",
   };
 }
@@ -172,7 +177,9 @@ export default function SettingsPage({
   user,
 }) {
   const [activeSection, setActiveSection] = useState("profile");
-  const [savedProfile, setSavedProfile] = useState(() => getProfileFromUser(user));
+  const [savedProfile, setSavedProfile] = useState(() =>
+    getProfileFromUser(withFacebookProfile(user)),
+  );
   const [profile, setProfile] = useState(savedProfile);
   const [savedPreferences, setSavedPreferences] = useState(() =>
     getPreferencesFromUser(user, isDark ? "dark" : "light"),
@@ -216,6 +223,8 @@ export default function SettingsPage({
   const [isSavingAccountAction, setIsSavingAccountAction] = useState(false);
   const [instagramDraft, setInstagramDraft] = useState(profile.instagram);
   const [editingInstagram, setEditingInstagram] = useState(false);
+  const [facebookDraft, setFacebookDraft] = useState(profile.facebook);
+  const [editingFacebook, setEditingFacebook] = useState(false);
 
   const friendId = user?.friendId || "";
   const isProfile = activeSection === "profile";
@@ -321,8 +330,8 @@ export default function SettingsPage({
       setError("Enter a username between 1 and 80 characters.");
       return;
     }
-    if (!Number.isInteger(age) || age < 1) {
-      setError("Enter a valid age.");
+    if (!Number.isInteger(age) || age < 18 || age > 120) {
+      setError("You must be at least 18 years old.");
       return;
     }
     if (!bio || bio.length > 1000) {
@@ -353,13 +362,23 @@ export default function SettingsPage({
           instagramConnected: Boolean(
             profile.instagramConnected && profile.instagram.trim(),
           ),
+          facebookHandle: profile.facebook.trim(),
+          facebookConnected: Boolean(
+            profile.facebookConnected && profile.facebook.trim(),
+          ),
         }),
       });
-      const profileToSave = getProfileFromUser(updatedUser);
+      const mergedUser = withFacebookProfile({
+        ...updatedUser,
+        facebookHandle: profile.facebook.trim(),
+        facebookConnected: Boolean(profile.facebook.trim()),
+      });
+      saveFacebookProfile(mergedUser, mergedUser);
+      const profileToSave = getProfileFromUser(mergedUser);
       setSavedProfile(profileToSave);
       setProfile(profileToSave);
       setProfilePhoto(profileToSave.photo);
-      onUserUpdated?.(updatedUser);
+      onUserUpdated?.(mergedUser);
       onProfileSaved?.(profileToSave);
 
       const saveResult = saveProfileCustomization(updatedUser, {
@@ -445,6 +464,8 @@ export default function SettingsPage({
     setStatus("Changes discarded.");
   };
 
+  const [photoToCrop, setPhotoToCrop] = useState(null);
+
   const handlePhotoChange = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -452,20 +473,16 @@ export default function SettingsPage({
       setError("Choose an image file.");
       return;
     }
-    if (file.size > 1024 * 1024) {
-      setError("Profile photos must be 1 MB or smaller.");
-      return;
-    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        setProfilePhoto(reader.result);
+        setPhotoToCrop(reader.result);
         setError("");
-        setStatus("Photo selected. Save profile changes to keep it.");
       }
     };
     reader.onerror = () => setError("The selected photo could not be read.");
     reader.readAsDataURL(file);
+    event.target.value = "";
   };
 
   const handleCopyId = async () => {
@@ -773,9 +790,25 @@ export default function SettingsPage({
                     Remove
                   </button>
                 </div>
+                {photoToCrop && (
+                  <ImageCropDialog
+                    aspect={1}
+                    isDark={isDark}
+                    onCancel={() => setPhotoToCrop(null)}
+                    onConfirm={(dataUrl) => {
+                      setProfilePhoto(dataUrl);
+                      setPhotoToCrop(null);
+                      setStatus("Photo selected. Save profile changes to keep it.");
+                    }}
+                    outputWidth={512}
+                    round
+                    src={photoToCrop}
+                    title="Adjust profile photo"
+                  />
+                )}
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <TextField isDark={isDark} label="Username" onChange={(value) => updateProfile("username", value)} value={profile.username} />
-                  <TextField isDark={isDark} label="Age" onChange={(value) => updateProfile("age", value)} type="number" value={profile.age} />
+                  <TextField isDark={isDark} label="Age" max={120} min={18} onChange={(value) => updateProfile("age", value)} type="number" value={profile.age} />
                 </div>
                 <div className="mt-4">
                   <p className="mb-2 text-[10px] font-medium">Gender</p>
@@ -867,6 +900,47 @@ export default function SettingsPage({
                       : "Minimum four required"}
                   </span>
                 </p>
+              </SettingsPanel>
+
+              <SettingsPanel isDark={isDark} title="Facebook · Optional">
+                <p className={`mt-3 text-[10px] ${mutedText}`}>Facebook nick saved on your public profile</p>
+                {editingFacebook ? (
+                  <input
+                    aria-label="Facebook nick"
+                    className={`${inputClass} mt-2`}
+                    onChange={(event) => setFacebookDraft(event.target.value)}
+                    maxLength={255}
+                    value={facebookDraft}
+                  />
+                ) : (
+                  <div className={`mt-2 h-10 rounded-full border px-3 py-2.5 text-xs ${isDark ? "border-[#303843] bg-[#1b222c]" : "border-gray-200 bg-gray-100"}`}>
+                    {profile.facebook || "Not set"}
+                  </div>
+                )}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <ActionButton
+                    onClick={() => {
+                      if (editingFacebook) {
+                        updateProfile("facebook", facebookDraft.trim());
+                        updateProfile("facebookConnected", Boolean(facebookDraft.trim()));
+                        setEditingFacebook(false);
+                      } else {
+                        setFacebookDraft(profile.facebook);
+                        setEditingFacebook(true);
+                      }
+                    }}
+                  >
+                    {editingFacebook ? "Save nick" : "Edit nick"}
+                  </ActionButton>
+                  <ActionButton onClick={() => {
+                    updateProfile("facebook", "");
+                    updateProfile("facebookConnected", false);
+                    setFacebookDraft("");
+                    setEditingFacebook(false);
+                  }}>
+                    Remove nick
+                  </ActionButton>
+                </div>
               </SettingsPanel>
 
               <SettingsPanel isDark={isDark} title="Instagram username · Optional">

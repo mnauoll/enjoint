@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, LockKeyhole, Mail, X } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail, X } from "lucide-react";
 import { apiRequest } from "../api";
-import { PrimaryButton, StepHeading } from "../components/registration/RegistrationUI";
+import { EnsureAuthShell } from "../components/auth/AuthShell";
+import {
+  AUTH_CARD_CLASS,
+  PrimaryButton,
+  StepHeading,
+} from "../components/registration/RegistrationUI";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EMPTY_CODE = ["", "", "", "", "", ""];
-const AUTH_CARD_CLASS =
-  "relative mt-5 box-border flex h-[min(640px,85vh)] w-[674px] max-w-[90vw] flex-col items-center justify-center rounded-3xl border-0 bg-white px-8 pb-[140px] pt-9 shadow-[0_10px_30px_rgba(0,0,0,0.05)] will-change-transform dark:border dark:border-white/[0.07] dark:bg-dark-card dark:shadow-[0_20px_40px_rgba(0,0,0,0.5)]";
-const AUTH_CONTENT_CLASS = "flex h-[408.5px] w-full flex-none flex-col items-center";
+const AUTH_CONTENT_CLASS = "flex min-h-0 w-full flex-1 flex-col items-center";
 
 function AuthHeader({ mode, onBack, onClose }) {
   const isResetFlow = mode !== "login";
@@ -64,7 +67,10 @@ function AuthField({
   type = "text",
   value,
 }) {
-  const Icon = type === "password" ? LockKeyhole : Mail;
+  const isPassword = type === "password";
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const Icon = isPassword ? LockKeyhole : Mail;
+  const inputType = isPassword && isPasswordVisible ? "text" : type;
 
   return (
     <div className="flex flex-col gap-1">
@@ -72,7 +78,7 @@ function AuthField({
         {label}
       </label>
       <div
-        className={`flex h-[50px] w-full items-center gap-3 rounded-full border bg-white px-[18px] shadow-[0_8px_20px_rgba(0,0,0,0.06)] transition-colors dark:border-white/[0.08] dark:bg-dark-surface ${
+        className={`flex h-[46px] w-full items-center gap-3 rounded-full border bg-white px-[18px] shadow-[0_6px_16px_rgba(0,0,0,0.05)] transition-colors dark:border-white/[0.08] dark:bg-dark-surface ${
           error ? "border-danger" : "border-transparent"
         }`}
       >
@@ -84,9 +90,24 @@ function AuthField({
           onChange={(event) => onValueChange(event.target.value)}
           placeholder={placeholder}
           required
-          type={type}
+          type={inputType}
           value={value}
         />
+        {isPassword && (
+          <button
+            aria-label={isPasswordVisible ? "Hide password" : "Show password"}
+            aria-pressed={isPasswordVisible}
+            className="flex shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#777] transition-colors hover:text-ink dark:text-white/60 dark:hover:text-white"
+            onClick={() => setIsPasswordVisible((visible) => !visible)}
+            type="button"
+          >
+            {isPasswordVisible ? (
+              <EyeOff className="size-[18px]" />
+            ) : (
+              <Eye className="size-[18px]" />
+            )}
+          </button>
+        )}
       </div>
       <span className="block min-h-[18px] text-[13px] leading-[18px] text-danger" role={error ? "alert" : undefined}>
         {error}
@@ -109,24 +130,7 @@ function LoginPage({ notice, onLogin, onShowRegister }) {
   const [passwordError, setPasswordError] = useState("");
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
   const [successNotice, setSuccessNotice] = useState("");
-  const [isDark] = useState(() => {
-    try {
-      return window.localStorage.getItem("theme") === "dark";
-    } catch (storageError) {
-      console.error("Unable to load saved theme:", storageError);
-      return false;
-    }
-  });
   const codeInputRefs = useRef([]);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", isDark);
-    try {
-      window.localStorage.setItem("theme", isDark ? "dark" : "light");
-    } catch (storageError) {
-      console.error("Unable to save selected theme:", storageError);
-    }
-  }, [isDark]);
 
   useEffect(() => {
     if (mode !== "verify" || timer <= 0) return undefined;
@@ -333,18 +337,18 @@ function LoginPage({ notice, onLogin, onShowRegister }) {
   };
 
   const renderLogin = () => (
-    <section className={AUTH_CARD_CLASS}>
+    <section className={AUTH_CARD_CLASS} data-auth-card="">
       <div className={AUTH_CONTENT_CLASS}>
-        <StepHeading title="Log In">Sign in into your account</StepHeading>
+        <StepHeading title="Log In">Sign in to your account</StepHeading>
 
         {notice && (
-          <p className="-mt-3 mb-2 w-full rounded-xl bg-emerald-500/10 p-2 text-center text-xs text-emerald-700 dark:text-emerald-300">
+          <p className="-mt-2 mb-2 w-full max-w-[332px] rounded-xl bg-emerald-500/10 p-2 text-center text-xs text-emerald-700 dark:text-emerald-300">
             {notice}
           </p>
         )}
         {(successNotice || error) && (
           <p
-            className={`-mt-3 mb-2 w-full rounded-xl p-2 text-center text-xs ${
+            className={`-mt-2 mb-2 w-full max-w-[332px] rounded-xl p-2 text-center text-xs ${
               error
                 ? "bg-red-500/10 text-red-600 dark:text-red-300"
                 : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
@@ -355,7 +359,7 @@ function LoginPage({ notice, onLogin, onShowRegister }) {
           </p>
         )}
 
-        <form className="my-auto flex w-[329px] max-w-full flex-col gap-1.5" onSubmit={handleLogin} noValidate>
+        <form className="my-auto flex w-full max-w-[332px] flex-col gap-1" onSubmit={handleLogin} noValidate>
           <AuthField
             autoComplete="email"
             error={emailError}
@@ -392,11 +396,11 @@ function LoginPage({ notice, onLogin, onShowRegister }) {
           >
             Forgot Password
           </button>
-          <div className="absolute inset-x-0 bottom-10 flex h-[86px] flex-col items-center justify-start">
+          <div className="absolute inset-x-0 bottom-7 flex h-[78px] flex-col items-center justify-start">
             <PrimaryButton disabled={isSubmitting} type="submit">
               {isSubmitting ? "SIGNING IN..." : "JOIN"}
             </PrimaryButton>
-            <p className="mt-2 text-center text-[15px] font-normal text-ink dark:text-white">
+            <p className="mt-2 text-center text-[14px] font-normal text-ink dark:text-white">
               Don&apos;t you have an account?{" "}
               <button
                 className="cursor-pointer border-0 bg-transparent font-[inherit] underline"
@@ -413,14 +417,14 @@ function LoginPage({ notice, onLogin, onShowRegister }) {
   );
 
   const renderForgotPassword = () => (
-    <section className={AUTH_CARD_CLASS}>
+    <section className={AUTH_CARD_CLASS} data-auth-card="">
       <div className={AUTH_CONTENT_CLASS}>
         <StepHeading title="Forgot Password">
           In case that you forgot your password. Don&apos;t worry!
         </StepHeading>
         {error && <p className="-mt-3 mb-2 text-center text-sm text-danger" role="alert">{error}</p>}
 
-        <form className="my-auto flex w-[329px] max-w-full flex-col gap-1.5" onSubmit={handleRequestReset} noValidate>
+        <form className="my-auto flex w-full max-w-[332px] flex-col gap-1" onSubmit={handleRequestReset} noValidate>
           <AuthField
             autoComplete="email"
             error={emailError}
@@ -434,11 +438,11 @@ function LoginPage({ notice, onLogin, onShowRegister }) {
             type="email"
             value={email}
           />
-          <div className="absolute inset-x-0 bottom-10 flex h-[86px] flex-col items-center justify-start">
+          <div className="absolute inset-x-0 bottom-7 flex h-[78px] flex-col items-center justify-start">
             <PrimaryButton disabled={isSubmitting} type="submit">
               {isSubmitting ? "SENDING..." : "VERIFY"}
             </PrimaryButton>
-            <p className="mt-2 text-center text-[15px] font-normal text-ink dark:text-white">
+            <p className="mt-2 text-center text-[14px] font-normal text-ink dark:text-white">
               Do you have an account?{" "}
               <button
                 className="cursor-pointer border-0 bg-transparent font-[inherit] underline"
@@ -455,7 +459,7 @@ function LoginPage({ notice, onLogin, onShowRegister }) {
   );
 
   const renderVerification = () => (
-    <section className={AUTH_CARD_CLASS}>
+    <section className={AUTH_CARD_CLASS} data-auth-card="">
       <div className={AUTH_CONTENT_CLASS}>
         <StepHeading title="Almost There">
           Please enter the 6-digit code sent to your email for verification.
@@ -463,12 +467,12 @@ function LoginPage({ notice, onLogin, onShowRegister }) {
         <form className="flex w-full flex-1 flex-col items-center" onSubmit={handleVerifyCode}>
           <div className="my-auto flex w-full flex-col items-center justify-center">
             <p className="mb-4 text-[15px] font-medium text-ink dark:text-white">{email}</p>
-            <div className="mb-2.5 flex justify-center gap-2.5">
+            <div className="mb-2.5 flex justify-center gap-2">
               {code.map((digit, index) => (
                 <input
                   aria-label={`Verification digit ${index + 1}`}
                   autoComplete={index === 0 ? "one-time-code" : "off"}
-                  className={`box-border size-[57px] rounded-[5px] border bg-[#f4f4f4] text-center text-[28px] font-medium text-ink outline-none focus:border-brand-pink dark:border-white/[0.08] dark:bg-dark-surface dark:text-white ${
+                  className={`box-border size-[48px] rounded-xl border bg-[#f4f4f4] text-center text-[24px] font-medium text-ink outline-none focus:border-brand-pink sm:size-[50px] dark:border-white/[0.08] dark:bg-dark-surface dark:text-white ${
                     error ? "border-danger" : "border-[#e8e6ea]"
                   }`}
                   inputMode="numeric"
@@ -489,11 +493,11 @@ function LoginPage({ notice, onLogin, onShowRegister }) {
               Request a new code in 00:{timer < 10 ? `0${timer}` : timer}s
             </p>
           </div>
-          <div className="absolute inset-x-0 bottom-10 flex h-[86px] flex-col items-center justify-start">
+          <div className="absolute inset-x-0 bottom-7 flex h-[78px] flex-col items-center justify-start">
             <PrimaryButton disabled={isSubmitting} type="submit">
               {isSubmitting ? "VERIFYING..." : "RESET PASSWORD"}
             </PrimaryButton>
-            <p className="mt-2 text-center text-[15px] font-normal text-ink dark:text-white">
+            <p className="mt-2 text-center text-[14px] font-normal text-ink dark:text-white">
               Didn&apos;t receive any code?{" "}
               <button
                 className="cursor-pointer border-0 bg-transparent font-[inherit] underline disabled:cursor-default disabled:opacity-50"
@@ -511,12 +515,12 @@ function LoginPage({ notice, onLogin, onShowRegister }) {
   );
 
   const renderNewPassword = () => (
-    <section className={AUTH_CARD_CLASS}>
+    <section className={AUTH_CARD_CLASS} data-auth-card="">
       <div className={AUTH_CONTENT_CLASS}>
-        <StepHeading title="NEW PASSWORD">Please create your new password!</StepHeading>
-        {error && <p className="-mt-3 mb-2 text-center text-sm text-danger" role="alert">{error}</p>}
+        <StepHeading title="New Password">Please create your new password!</StepHeading>
+        {error && <p className="-mt-2 mb-2 text-center text-sm text-danger" role="alert">{error}</p>}
 
-        <form className="my-auto flex w-[329px] max-w-full flex-col gap-1.5" onSubmit={handleResetPassword} noValidate>
+        <form className="my-auto flex w-full max-w-[332px] flex-col gap-1" onSubmit={handleResetPassword} noValidate>
           <AuthField
             autoComplete="new-password"
             error={passwordError}
@@ -543,11 +547,11 @@ function LoginPage({ notice, onLogin, onShowRegister }) {
             type="password"
             value={confirmPassword}
           />
-          <div className="absolute inset-x-0 bottom-10 flex h-[86px] flex-col items-center justify-start">
+          <div className="absolute inset-x-0 bottom-7 flex h-[78px] flex-col items-center justify-start">
             <PrimaryButton disabled={isSubmitting} type="submit">
               {isSubmitting ? "UPDATING..." : "RESET PASSWORD"}
             </PrimaryButton>
-            <p className="mt-2 text-center text-[15px] font-normal text-ink dark:text-white">
+            <p className="mt-2 text-center text-[14px] font-normal text-ink dark:text-white">
               Don&apos;t you have an account?{" "}
               <button
                 className="cursor-pointer border-0 bg-transparent font-[inherit] underline"
@@ -573,16 +577,14 @@ function LoginPage({ notice, onLogin, onShowRegister }) {
           : renderNewPassword();
 
   return (
-    <main
-      className={`relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden bg-[#fff] bg-[image:radial-gradient(circle_at_100%_0%,rgba(255,129,62,0.35)_0%,transparent_55%),radial-gradient(circle_at_0%_100%,rgba(255,127,192,0.4)_0%,transparent_55%)] font-rubik text-ink dark:bg-[#05070a] dark:bg-[image:linear-gradient(225deg,rgba(255,127,192,0.5)_0%,transparent_50%),linear-gradient(45deg,rgba(255,129,62,0.75)_0%,transparent_60%)] dark:text-white ${isDark ? "dark" : ""}`}
-    >
+    <EnsureAuthShell>
       <AuthHeader
         mode={mode}
         onBack={handleBack}
         onClose={handleClose}
       />
       {activeScreen}
-    </main>
+    </EnsureAuthShell>
   );
 }
 

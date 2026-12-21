@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
   CornerUpLeft,
   Image as ImageIcon,
   MoreHorizontal,
@@ -24,6 +27,7 @@ import {
   getWallPosts,
   subscribeToProfileWall,
   toggleWallReaction,
+  toggleWallReplyReaction,
 } from "../../data/profileWallStore";
 
 function getInitials(name) {
@@ -39,7 +43,12 @@ function getInitials(name) {
   );
 }
 
-function MemberAvatar({ avatar, name, sizeClass = "size-7", textClass = "text-[11px]" }) {
+function MemberAvatar({
+  avatar,
+  name,
+  sizeClass = "size-7",
+  textClass = "text-[11px]",
+}) {
   return (
     <div
       className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#FF7FC0] to-[#FF813E] font-rubik font-bold text-[#1A1A1A] ${sizeClass} ${textClass}`}
@@ -50,6 +59,14 @@ function MemberAvatar({ avatar, name, sizeClass = "size-7", textClass = "text-[1
         <span aria-hidden="true">{getInitials(name)}</span>
       )}
     </div>
+  );
+}
+
+function isSameReplyTarget(left, right) {
+  if (!left || !right) return false;
+  return (
+    left.postId === right.postId &&
+    (left.replyId || null) === (right.replyId || null)
   );
 }
 
@@ -80,15 +97,24 @@ function ProfileWallCardInner({
   const [composerError, setComposerError] = useState("");
   const [showComposerEmoji, setShowComposerEmoji] = useState(false);
 
-  const [replyingToPostId, setReplyingToPostId] = useState(null);
+  // Active reply target: { postId, replyId: string | null, authorKey, authorName, authorAvatar } | null
+  const [replyTarget, setReplyTarget] = useState(null);
   const [replyText, setReplyText] = useState("");
-  const [reactionPickerPostId, setReactionPickerPostId] = useState(null);
-  const [menuPostId, setMenuPostId] = useState(null);
+  const [replyPhoto, setReplyPhoto] = useState("");
+  const [isCompressingReplyPhoto, setIsCompressingReplyPhoto] = useState(false);
+  const [replyError, setReplyError] = useState("");
+  const [showReplyEmoji, setShowReplyEmoji] = useState(false);
+
+  const [reactionPickerKey, setReactionPickerKey] = useState(null);
+  const [menuItemKey, setMenuItemKey] = useState(null);
+  const [collapsedRepliesByPost, setCollapsedRepliesByPost] = useState({});
   const [lightboxPhoto, setLightboxPhoto] = useState(null);
 
   const fileInputRef = useRef(null);
   const textareaRef = useRef(null);
   const replyInputRef = useRef(null);
+  const replyFileInputRef = useRef(null);
+  const replyPhotoRequestRef = useRef(0);
 
   useEffect(() => {
     return subscribeToProfileWall(() => {
@@ -98,32 +124,41 @@ function ProfileWallCardInner({
 
   const posts = getWallPosts(profileKey, seedPosts);
 
+  const activeReplyPostId = replyTarget?.postId || null;
+  const activeReplyId = replyTarget?.replyId || null;
+
   useEffect(() => {
-    if (replyingToPostId) {
+    if (activeReplyPostId) {
       replyInputRef.current?.focus();
     }
-  }, [replyingToPostId]);
+  }, [activeReplyPostId, activeReplyId]);
 
   useEffect(() => {
     const hasOpenPopover =
       showComposerEmoji ||
-      Boolean(reactionPickerPostId) ||
-      Boolean(menuPostId);
+      showReplyEmoji ||
+      Boolean(reactionPickerKey) ||
+      Boolean(menuItemKey);
     if (!hasOpenPopover) return undefined;
 
     const handlePointerDown = (event) => {
-      if (event.target instanceof Element && event.target.closest("[data-wall-popover]")) {
+      if (
+        event.target instanceof Element &&
+        event.target.closest("[data-wall-popover]")
+      ) {
         return;
       }
       setShowComposerEmoji(false);
-      setReactionPickerPostId(null);
-      setMenuPostId(null);
+      setShowReplyEmoji(false);
+      setReactionPickerKey(null);
+      setMenuItemKey(null);
     };
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
         setShowComposerEmoji(false);
-        setReactionPickerPostId(null);
-        setMenuPostId(null);
+        setShowReplyEmoji(false);
+        setReactionPickerKey(null);
+        setMenuItemKey(null);
       }
     };
 
@@ -133,7 +168,7 @@ function ProfileWallCardInner({
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [showComposerEmoji, reactionPickerPostId, menuPostId]);
+  }, [showComposerEmoji, showReplyEmoji, reactionPickerKey, menuItemKey]);
 
   useEffect(() => {
     if (!lightboxPhoto || typeof document === "undefined") return undefined;
@@ -168,6 +203,14 @@ function ProfileWallCardInner({
 
   const totalComments = countWallComments(posts);
   const canSubmitPost = Boolean(draftText.trim() || draftPhoto);
+  const canSubmitReply = Boolean(replyText.trim() || replyPhoto);
+
+  const closeAllPopovers = () => {
+    setShowComposerEmoji(false);
+    setShowReplyEmoji(false);
+    setReactionPickerKey(null);
+    setMenuItemKey(null);
+  };
 
   const handlePhotoChange = async (event) => {
     const file = event.target.files?.[0];
@@ -188,25 +231,32 @@ function ProfileWallCardInner({
     }
   };
 
-  const handleInsertComposerEmoji = (emoji) => {
-    const textarea = textareaRef.current;
+  const insertEmojiIntoControl = (control, currentValue, setValue, emoji) => {
     if (
-      textarea &&
-      typeof textarea.selectionStart === "number" &&
-      typeof textarea.selectionEnd === "number"
+      control &&
+      typeof control.selectionStart === "number" &&
+      typeof control.selectionEnd === "number"
     ) {
-      const start = textarea.selectionStart;
-      const end = textarea.selectionEnd;
-      const nextValue = `${draftText.slice(0, start)}${emoji}${draftText.slice(end)}`;
-      setDraftText(nextValue);
+      const start = control.selectionStart;
+      const end = control.selectionEnd;
+      const nextValue = `${currentValue.slice(0, start)}${emoji}${currentValue.slice(end)}`;
+      setValue(nextValue);
       window.requestAnimationFrame(() => {
-        textarea.focus();
+        control.focus();
         const cursor = start + emoji.length;
-        textarea.setSelectionRange(cursor, cursor);
+        control.setSelectionRange(cursor, cursor);
       });
     } else {
-      setDraftText((current) => `${current}${emoji}`);
+      setValue((current) => `${current}${emoji}`);
     }
+  };
+
+  const handleInsertComposerEmoji = (emoji) => {
+    insertEmojiIntoControl(textareaRef.current, draftText, setDraftText, emoji);
+  };
+
+  const handleInsertReplyEmoji = (emoji) => {
+    insertEmojiIntoControl(replyInputRef.current, replyText, setReplyText, emoji);
   };
 
   const handleSubmitPost = (event) => {
@@ -244,41 +294,110 @@ function ProfileWallCardInner({
     }
   };
 
-  const handleToggleReply = (postId) => {
-    setReactionPickerPostId(null);
-    setMenuPostId(null);
-    setReplyingToPostId((current) => (current === postId ? null : postId));
+  const resetReplyComposer = () => {
+    replyPhotoRequestRef.current += 1;
     setReplyText("");
+    setReplyPhoto("");
+    setReplyError("");
+    setIsCompressingReplyPhoto(false);
+    setShowReplyEmoji(false);
   };
 
-  const handleSubmitReply = (event, postId) => {
+  const handleToggleReplyTarget = (nextTarget) => {
+    closeAllPopovers();
+    const isClosing = isSameReplyTarget(replyTarget, nextTarget);
+    if (isClosing) {
+      setReplyTarget(null);
+      resetReplyComposer();
+      return;
+    }
+
+    if (nextTarget.postId) {
+      setCollapsedRepliesByPost((prev) => {
+        if (!prev[nextTarget.postId]) return prev;
+        const copy = { ...prev };
+        delete copy[nextTarget.postId];
+        return copy;
+      });
+    }
+    setReplyTarget(nextTarget);
+    resetReplyComposer();
+  };
+
+  const handleCancelReply = () => {
+    setReplyTarget(null);
+    resetReplyComposer();
+  };
+
+  const handleReplyPhotoChange = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    const requestId = replyPhotoRequestRef.current + 1;
+    replyPhotoRequestRef.current = requestId;
+    setReplyError("");
+    setIsCompressingReplyPhoto(true);
+    try {
+      const compressed = await compressWallPhotoFile(file);
+      if (replyPhotoRequestRef.current === requestId) {
+        setReplyPhoto(compressed);
+      }
+    } catch (error) {
+      if (replyPhotoRequestRef.current === requestId) {
+        setReplyError(
+          error instanceof Error ? error.message : "Could not attach photo.",
+        );
+      }
+    } finally {
+      if (replyPhotoRequestRef.current === requestId) {
+        setIsCompressingReplyPhoto(false);
+      }
+    }
+  };
+
+  const handleSubmitReply = (event) => {
     event.preventDefault();
-    if (!replyText.trim()) return;
+    if (!replyTarget || !canSubmitReply || isCompressingReplyPhoto) return;
 
     const result = addWallReply(
       profileKey,
-      postId,
+      replyTarget.postId,
       {
         authorKey: actorKey,
         authorName: actorName,
         authorAvatar: actorAvatar,
         text: replyText,
+        photo: replyPhoto,
+        ...(replyTarget.replyId
+          ? {
+            replyToId: replyTarget.replyId,
+            replyToAuthorKey: replyTarget.authorKey,
+            replyToAuthorName: replyTarget.authorName,
+            replyToAuthorAvatar: replyTarget.authorAvatar,
+          }
+          : {}),
       },
       { seedPosts },
     );
     if (!result.ok) {
       if (result.error) {
-        setComposerError(result.error);
+        setReplyError(result.error);
       }
       return;
     }
-    setComposerError("");
+    setCollapsedRepliesByPost((prev) => {
+      if (!prev[replyTarget.postId]) return prev;
+      const copy = { ...prev };
+      delete copy[replyTarget.postId];
+      return copy;
+    });
     setStoreRevision((revision) => revision + 1);
-    setReplyText("");
-    setReplyingToPostId(null);
+    resetReplyComposer();
+    setReplyTarget(null);
   };
 
-  const handleToggleReaction = (postId, emoji) => {
+  const handleTogglePostReaction = (postId, emoji) => {
     const result = toggleWallReaction(profileKey, postId, emoji, actorKey, {
       seedPosts,
     });
@@ -288,7 +407,25 @@ function ProfileWallCardInner({
       setComposerError("");
     }
     setStoreRevision((revision) => revision + 1);
-    setReactionPickerPostId(null);
+    setReactionPickerKey(null);
+  };
+
+  const handleToggleReplyReaction = (postId, replyId, emoji) => {
+    const result = toggleWallReplyReaction(
+      profileKey,
+      postId,
+      replyId,
+      emoji,
+      actorKey,
+      { seedPosts },
+    );
+    if (!result.ok && result.error) {
+      setComposerError(result.error);
+    } else if (result.ok) {
+      setComposerError("");
+    }
+    setStoreRevision((revision) => revision + 1);
+    setReactionPickerKey(null);
   };
 
   const handleDeletePost = (postId) => {
@@ -303,10 +440,9 @@ function ProfileWallCardInner({
     }
     setComposerError("");
     setStoreRevision((revision) => revision + 1);
-    setMenuPostId(null);
-    if (replyingToPostId === postId) {
-      setReplyingToPostId(null);
-      setReplyText("");
+    setMenuItemKey(null);
+    if (replyTarget?.postId === postId) {
+      handleCancelReply();
     }
   };
 
@@ -322,6 +458,219 @@ function ProfileWallCardInner({
     }
     setComposerError("");
     setStoreRevision((revision) => revision + 1);
+    setMenuItemKey(null);
+    if (replyTarget?.postId === postId && replyTarget?.replyId === replyId) {
+      handleCancelReply();
+    }
+  };
+
+  const toggleCollapseReplies = (postId) => {
+    setCollapsedRepliesByPost((prev) => ({
+      ...prev,
+      [postId]: !prev[postId],
+    }));
+  };
+
+  const renderReactionPills = (reactionsMap, onToggleEmoji, compact = false) => {
+    const activeReactions = WALL_REACTION_EMOJIS.filter(
+      (emoji) =>
+        Array.isArray(reactionsMap?.[emoji]) && reactionsMap[emoji].length > 0,
+    );
+    if (activeReactions.length === 0) return null;
+
+    return (
+      <div
+        className={`${compact ? "mt-2 pl-8" : "mt-2.5"} flex flex-wrap items-center gap-1.5`}
+      >
+        {activeReactions.map((emoji) => {
+          const actors = reactionsMap[emoji];
+          const hasReacted = actors.includes(actorKey);
+          return (
+            <button
+              aria-label={`${emoji} reaction, ${actors.length}${hasReacted ? ", active" : ""}`}
+              aria-pressed={hasReacted}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full border ${compact ? "px-2 py-0.5 text-[11.5px]" : "px-2.5 py-0.5 text-[12px]"
+                } font-medium transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${hasReacted
+                  ? "border-[#B5467A] bg-[#FDF2F8] text-[#A12661] dark:border-[#6E2F54] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                  : "border-[#E5E7EB] bg-[#F4F4F6] text-[#374151] hover:border-[#F5D0E6] hover:bg-[#FFF7FB] dark:border-[#2D2C3D] dark:bg-[#1B1A26] dark:text-[#D4D4DF] dark:hover:border-[#6E2F54] dark:hover:bg-[#2A1526]"
+                }`}
+              key={emoji}
+              onClick={() => onToggleEmoji(emoji)}
+              type="button"
+            >
+              <span aria-hidden="true">{emoji}</span>
+              <span>{actors.length}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderInlineReplyComposer = (indentClass = "") => {
+    if (!replyTarget) return null;
+
+    return (
+      <form
+        className={`mt-3 ${indentClass} rounded-xl border border-[#F5D0E6] bg-[#FFF7FB] px-3 py-2.5 transition-colors focus-within:border-[#FF7FC0] dark:border-[#2C2A3B] dark:bg-[#181722] dark:focus-within:border-[#6E2F54]`}
+        onSubmit={handleSubmitReply}
+      >
+        <div className="mb-1.5 flex items-center justify-between gap-2 pl-8 text-[11.5px]">
+          <span className="truncate text-[#777777] dark:text-[#848699]">
+            Replying to{" "}
+            <span className="font-semibold text-[#A12661] dark:text-[#F472B6]">
+              @{replyTarget.authorName}
+            </span>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <MemberAvatar
+            avatar={actorAvatar}
+            name={actorName}
+            sizeClass="size-6"
+            textClass="text-[10px]"
+          />
+          <input
+            aria-label={`Write a reply to ${replyTarget.authorName}`}
+            className="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-[#262626] outline-none placeholder:text-[#9CA3AF] dark:text-[#F3F4F6] dark:placeholder:text-[#6E7085]"
+            onChange={(event) => setReplyText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && !showReplyEmoji) {
+                event.preventDefault();
+                handleCancelReply();
+              }
+            }}
+            placeholder={`Reply to ${replyTarget.authorName}...`}
+            ref={replyInputRef}
+            type="text"
+            value={replyText}
+          />
+          <input
+            accept="image/*"
+            className="hidden"
+            onChange={handleReplyPhotoChange}
+            ref={replyFileInputRef}
+            type="file"
+          />
+          <button
+            aria-label={
+              replyPhoto ? "Replace attached reply photo" : "Attach a photo to reply"
+            }
+            className={`flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${replyPhoto
+                ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                : "text-[#52525B] hover:bg-[#FCE7F3]/70 hover:text-[#A12661] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+              }`}
+            disabled={isCompressingReplyPhoto}
+            onClick={() => replyFileInputRef.current?.click()}
+            title={
+              replyPhoto
+                ? "Replace photo (1 photo max)"
+                : "Attach photo (1 photo max)"
+            }
+            type="button"
+          >
+            <ImageIcon aria-hidden="true" className="size-3.5" />
+          </button>
+
+          <div className="relative shrink-0" data-wall-popover="reply-emoji">
+            <button
+              aria-expanded={showReplyEmoji}
+              aria-haspopup="menu"
+              aria-label="Insert emoji into reply"
+              className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${showReplyEmoji
+                  ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                  : "text-[#52525B] hover:bg-[#FCE7F3]/70 hover:text-[#A12661] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+                }`}
+              onClick={() => {
+                setShowComposerEmoji(false);
+                setReactionPickerKey(null);
+                setMenuItemKey(null);
+                setShowReplyEmoji((open) => !open);
+              }}
+              title="Insert emoji"
+              type="button"
+            >
+              <SmilePlus aria-hidden="true" className="size-3.5" />
+            </button>
+
+            {showReplyEmoji && (
+              <EmojiPickerPopover
+                align="right"
+                onSelect={handleInsertReplyEmoji}
+              />
+            )}
+          </div>
+
+          <button
+            aria-label="Send reply"
+            className={`flex size-7 shrink-0 items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${canSubmitReply && !isCompressingReplyPhoto
+                ? "cursor-pointer text-[#A12661] hover:bg-[#FCE7F3] dark:text-[#F472B6] dark:hover:bg-[#2A1526]"
+                : "cursor-not-allowed text-[#9CA3AF] opacity-45 dark:text-[#6B7280]"
+              }`}
+            disabled={!canSubmitReply || isCompressingReplyPhoto}
+            title="Send reply"
+            type="submit"
+          >
+            <Send aria-hidden="true" className="size-3.5" />
+          </button>
+          <button
+            aria-label="Cancel reply"
+            className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#777777] transition hover:bg-black/5 hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] dark:text-[#848699] dark:hover:bg-white/10 dark:hover:text-[#F5F5F7]"
+            onClick={handleCancelReply}
+            title="Cancel"
+            type="button"
+          >
+            <X aria-hidden="true" className="size-3.5" />
+          </button>
+        </div>
+
+        {replyPhoto && (
+          <div className="relative mt-2 ml-8 inline-block">
+            <button
+              aria-label="View attached reply photo larger"
+              className="block cursor-zoom-in overflow-hidden rounded-lg border border-black/10 transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-white/10"
+              onClick={() =>
+                setLightboxPhoto({
+                  src: replyPhoto,
+                  alt: "Attached reply photo preview",
+                  caption: "Attached reply photo preview",
+                })
+              }
+              title="Click to view larger"
+              type="button"
+            >
+              <img
+                alt="Attached reply preview"
+                className="h-[72px] w-[96px] object-cover"
+                src={replyPhoto}
+              />
+            </button>
+            <button
+              aria-label="Remove attached reply photo"
+              className="absolute top-1 right-1 flex size-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-black/90 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0]"
+              onClick={() => setReplyPhoto("")}
+              title="Remove photo"
+              type="button"
+            >
+              <X aria-hidden="true" className="size-3" />
+            </button>
+          </div>
+        )}
+
+        {(replyError || isCompressingReplyPhoto) && (
+          <p
+            className={`mt-1.5 pl-8 text-[11px] font-medium ${replyError
+                ? "text-[#DC2626] dark:text-[#F87171]"
+                : "text-[#777777] dark:text-[#848699]"
+              }`}
+            role={replyError ? "alert" : "status"}
+          >
+            {replyError || "Compressing photo..."}
+          </p>
+        )}
+      </form>
+    );
   };
 
   return (
@@ -389,11 +738,10 @@ function ProfileWallCardInner({
 
         {(composerError || isCompressingPhoto) && (
           <p
-            className={`mt-1.5 text-[11px] font-medium ${
-              composerError
+            className={`mt-1.5 text-[11px] font-medium ${composerError
                 ? "text-[#DC2626] dark:text-[#F87171]"
                 : "text-[#777777] dark:text-[#848699]"
-            }`}
+              }`}
             role={composerError ? "alert" : "status"}
           >
             {composerError || "Compressing photo..."}
@@ -411,14 +759,17 @@ function ProfileWallCardInner({
 
           <button
             aria-label={draftPhoto ? "Replace attached photo" : "Attach a photo"}
-            className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${
-              draftPhoto
+            className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${draftPhoto
                 ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
                 : "text-[#52525B] hover:bg-[#FCE7F3]/70 hover:text-[#A12661] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
-            }`}
+              }`}
             disabled={isCompressingPhoto}
             onClick={() => fileInputRef.current?.click()}
-            title={draftPhoto ? "Replace photo (1 photo max)" : "Attach photo (1 photo max)"}
+            title={
+              draftPhoto
+                ? "Replace photo (1 photo max)"
+                : "Attach photo (1 photo max)"
+            }
             type="button"
           >
             <ImageIcon aria-hidden="true" className="size-3.5" />
@@ -429,14 +780,14 @@ function ProfileWallCardInner({
               aria-expanded={showComposerEmoji}
               aria-haspopup="menu"
               aria-label="Insert emoji"
-              className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${
-                showComposerEmoji
+              className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${showComposerEmoji
                   ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
                   : "text-[#52525B] hover:bg-[#FCE7F3]/70 hover:text-[#A12661] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
-              }`}
+                }`}
               onClick={() => {
-                setReactionPickerPostId(null);
-                setMenuPostId(null);
+                setShowReplyEmoji(false);
+                setReactionPickerKey(null);
+                setMenuItemKey(null);
                 setShowComposerEmoji((open) => !open);
               }}
               title="Insert emoji"
@@ -452,11 +803,10 @@ function ProfileWallCardInner({
 
           <button
             aria-label="Post comment"
-            className={`flex size-7 items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${
-              canSubmitPost && !isCompressingPhoto
+            className={`flex size-7 items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${canSubmitPost && !isCompressingPhoto
                 ? "cursor-pointer text-[#A12661] hover:bg-[#FCE7F3] dark:text-[#F472B6] dark:hover:bg-[#2A1526]"
                 : "cursor-not-allowed text-[#9CA3AF] opacity-45 dark:text-[#6B7280]"
-            }`}
+              }`}
             disabled={!canSubmitPost || isCompressingPhoto}
             title="Post comment"
             type="submit"
@@ -473,17 +823,32 @@ function ProfileWallCardInner({
             A little corner for real connection.
           </p>
           <p className="mt-1 text-[12.5px] text-[#777777] dark:text-[#848699]">
-            Be kind. Share a memory, say hello, or make the next plan.
+            Be kind. Share a memory, say hello, or wish a good day.
           </p>
         </div>
       ) : (
         <ul className="mt-6 space-y-5">
           {posts.map((post) => {
-            const canDeletePost = canDeleteWallItem(post, actorKey, isProfileOwner);
-            const activeReactions = WALL_REACTION_EMOJIS.filter(
-              (emoji) => Array.isArray(post.reactions?.[emoji]) && post.reactions[emoji].length > 0,
+            const canDeletePost = canDeleteWallItem(
+              post,
+              actorKey,
+              isProfileOwner,
             );
             const relativeTime = formatRelativeTime(post.createdAt);
+            const postReplyTarget = {
+              postId: post.id,
+              replyId: null,
+              authorKey: post.authorKey,
+              authorName: post.authorName,
+              authorAvatar: post.authorAvatar,
+            };
+            const isReplyingToRootPost = isSameReplyTarget(
+              replyTarget,
+              postReplyTarget,
+            );
+            const postReactionKey = `post:${post.id}`;
+            const postMenuKey = `post:${post.id}`;
+            const isRepliesCollapsed = Boolean(collapsedRepliesByPost[post.id]);
 
             return (
               <li className="min-w-0" key={post.id}>
@@ -576,64 +941,47 @@ function ProfileWallCardInner({
                     </div>
                   )}
 
-                  {activeReactions.length > 0 && (
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                      {activeReactions.map((emoji) => {
-                        const actors = post.reactions[emoji];
-                        const hasReacted = actors.includes(actorKey);
-                        return (
-                          <button
-                            aria-label={`${emoji} reaction, ${actors.length}${hasReacted ? ", active" : ""}`}
-                            aria-pressed={hasReacted}
-                            className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${
-                              hasReacted
-                                ? "border-[#B5467A] bg-[#FDF2F8] text-[#A12661] dark:border-[#6E2F54] dark:bg-[#2A1526] dark:text-[#F472B6]"
-                                : "border-[#E5E7EB] bg-[#F4F4F6] text-[#374151] hover:border-[#F5D0E6] hover:bg-[#FFF7FB] dark:border-[#2D2C3D] dark:bg-[#1B1A26] dark:text-[#D4D4DF] dark:hover:border-[#6E2F54] dark:hover:bg-[#2A1526]"
-                            }`}
-                            key={emoji}
-                            onClick={() => handleToggleReaction(post.id, emoji)}
-                            type="button"
-                          >
-                            <span aria-hidden="true">{emoji}</span>
-                            <span>{actors.length}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                  {renderReactionPills(post.reactions, (emoji) =>
+                    handleTogglePostReaction(post.id, emoji),
                   )}
 
                   {/* Comment actions */}
                   <div className="mt-2.5 flex items-center gap-2">
                     <button
-                      aria-expanded={replyingToPostId === post.id}
+                      aria-expanded={isReplyingToRootPost}
                       aria-label={`Reply to ${post.authorName}`}
-                      className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${
-                        replyingToPostId === post.id
+                      className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${isReplyingToRootPost
                           ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
                           : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
-                      }`}
-                      onClick={() => handleToggleReply(post.id)}
-                      title="Reply"
+                        }`}
+                      onClick={() => handleToggleReplyTarget(postReplyTarget)}
+                      title={`Reply to ${post.authorName}`}
                       type="button"
                     >
                       <CornerUpLeft aria-hidden="true" className="size-3.5" />
+                      <span>Reply</span>
                     </button>
 
-                    <div className="relative" data-wall-popover={`reaction-${post.id}`}>
+                    <div
+                      className="relative"
+                      data-wall-popover={`reaction-${post.id}`}
+                    >
                       <button
-                        aria-expanded={reactionPickerPostId === post.id}
+                        aria-expanded={reactionPickerKey === postReactionKey}
                         aria-haspopup="menu"
                         aria-label={`React to ${post.authorName}'s comment`}
-                        className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${
-                          reactionPickerPostId === post.id
+                        className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${reactionPickerKey === postReactionKey
                             ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
                             : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
-                        }`}
+                          }`}
                         onClick={() => {
                           setShowComposerEmoji(false);
-                          setMenuPostId(null);
-                          setReactionPickerPostId((current) =>
-                            current === post.id ? null : post.id,
+                          setShowReplyEmoji(false);
+                          setMenuItemKey(null);
+                          setReactionPickerKey((current) =>
+                            current === postReactionKey
+                              ? null
+                              : postReactionKey,
                           );
                         }}
                         title="Add reaction"
@@ -642,7 +990,7 @@ function ProfileWallCardInner({
                         <SmilePlus aria-hidden="true" className="size-3.5" />
                       </button>
 
-                      {reactionPickerPostId === post.id && (
+                      {reactionPickerKey === postReactionKey && (
                         <div
                           aria-label="Choose a reaction"
                           className="absolute bottom-full left-0 z-20 mb-2 flex items-center gap-1 rounded-full border border-[#F3DCE9] bg-white px-2 py-1 shadow-[0_12px_30px_rgba(0,0,0,0.14)] dark:border-[#322C42] dark:bg-[#1A1925] dark:shadow-[0_14px_32px_rgba(0,0,0,0.5)]"
@@ -655,13 +1003,14 @@ function ProfileWallCardInner({
                             return (
                               <button
                                 aria-label={`React with ${emoji}`}
-                                className={`flex size-8 cursor-pointer items-center justify-center rounded-full text-[16px] transition hover:scale-110 ${
-                                  active
+                                className={`flex size-8 cursor-pointer items-center justify-center rounded-full text-[16px] transition hover:scale-110 ${active
                                     ? "bg-[#FDF2F8] ring-1 ring-[#B5467A] dark:bg-[#2A1526] dark:ring-[#6E2F54]"
                                     : "hover:bg-[#FFF0F7] dark:hover:bg-[#2A1526]"
-                                }`}
+                                  }`}
                                 key={emoji}
-                                onClick={() => handleToggleReaction(post.id, emoji)}
+                                onClick={() =>
+                                  handleTogglePostReaction(post.id, emoji)
+                                }
                                 role="menuitem"
                                 type="button"
                               >
@@ -674,30 +1023,36 @@ function ProfileWallCardInner({
                     </div>
 
                     {canDeletePost && (
-                      <div className="relative" data-wall-popover={`menu-${post.id}`}>
+                      <div
+                        className="relative"
+                        data-wall-popover={`menu-${post.id}`}
+                      >
                         <button
-                          aria-expanded={menuPostId === post.id}
+                          aria-expanded={menuItemKey === postMenuKey}
                           aria-haspopup="menu"
                           aria-label="Comment options"
-                          className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${
-                            menuPostId === post.id
+                          className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${menuItemKey === postMenuKey
                               ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
                               : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
-                          }`}
+                            }`}
                           onClick={() => {
                             setShowComposerEmoji(false);
-                            setReactionPickerPostId(null);
-                            setMenuPostId((current) =>
-                              current === post.id ? null : post.id,
+                            setShowReplyEmoji(false);
+                            setReactionPickerKey(null);
+                            setMenuItemKey((current) =>
+                              current === postMenuKey ? null : postMenuKey,
                             );
                           }}
                           title="More options"
                           type="button"
                         >
-                          <MoreHorizontal aria-hidden="true" className="size-3.5" />
+                          <MoreHorizontal
+                            aria-hidden="true"
+                            className="size-3.5"
+                          />
                         </button>
 
-                        {menuPostId === post.id && (
+                        {menuItemKey === postMenuKey && (
                           <div
                             className="absolute bottom-full left-0 z-20 mb-2 min-w-[148px] rounded-xl border border-[#ECEEF2] bg-white p-1 shadow-[0_12px_30px_rgba(0,0,0,0.14)] dark:border-[#322C42] dark:bg-[#1A1925] dark:shadow-[0_14px_32px_rgba(0,0,0,0.5)]"
                             role="menu"
@@ -708,7 +1063,10 @@ function ProfileWallCardInner({
                               role="menuitem"
                               type="button"
                             >
-                              <Trash2 aria-hidden="true" className="size-3.5 shrink-0" />
+                              <Trash2
+                                aria-hidden="true"
+                                className="size-3.5 shrink-0"
+                              />
                               <span>Delete comment</span>
                             </button>
                           </div>
@@ -717,145 +1075,376 @@ function ProfileWallCardInner({
                     )}
                   </div>
 
-                  {/* Inline 1-level reply composer */}
-                  {replyingToPostId === post.id && (
-                    <form
-                      className="mt-3 flex items-center gap-2 rounded-xl border border-[#F5D0E6] bg-[#FFF7FB] px-3 py-2 focus-within:border-[#FF7FC0] dark:border-[#2C2A3B] dark:bg-[#181722] dark:focus-within:border-[#6E2F54]"
-                      onSubmit={(event) => handleSubmitReply(event, post.id)}
-                    >
-                      <MemberAvatar
-                        avatar={actorAvatar}
-                        name={actorName}
-                        sizeClass="size-6"
-                        textClass="text-[10px]"
-                      />
-                      <input
-                        aria-label={`Write a reply to ${post.authorName}`}
-                        className="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-[#262626] outline-none placeholder:text-[#9CA3AF] dark:text-[#F3F4F6] dark:placeholder:text-[#6E7085]"
-                        onChange={(event) => setReplyText(event.target.value)}
-                        placeholder={`Reply to ${post.authorName}...`}
-                        ref={replyInputRef}
-                        type="text"
-                        value={replyText}
-                      />
-                      <button
-                        aria-label="Send reply"
-                        className={`flex size-7 shrink-0 items-center justify-center rounded-full transition ${
-                          replyText.trim()
-                            ? "cursor-pointer text-[#A12661] hover:bg-[#FCE7F3] dark:text-[#F472B6] dark:hover:bg-[#2A1526]"
-                            : "cursor-not-allowed text-[#9CA3AF] opacity-45 dark:text-[#6B7280]"
-                        }`}
-                        disabled={!replyText.trim()}
-                        title="Send reply"
-                        type="submit"
-                      >
-                        <Send aria-hidden="true" className="size-3.5" />
-                      </button>
-                      <button
-                        aria-label="Cancel reply"
-                        className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#777777] transition hover:bg-black/5 hover:text-[#18181B] dark:text-[#848699] dark:hover:bg-white/10 dark:hover:text-[#F5F5F7]"
-                        onClick={() => {
-                          setReplyingToPostId(null);
-                          setReplyText("");
-                        }}
-                        title="Cancel"
-                        type="button"
-                      >
-                        <X aria-hidden="true" className="size-3.5" />
-                      </button>
-                    </form>
-                  )}
+                  {/* Inline reply composer when replying to top-level comment */}
+                  {isReplyingToRootPost && renderInlineReplyComposer()}
 
-                  {/* 1-level nested replies */}
+                  {/* TikTok / Instagram style flat reply thread where every comment is replyable */}
                   {post.replies.length > 0 && (
-                    <ul className="mt-3.5 space-y-3 border-l-2 border-[#F5D0E6] pl-3.5 dark:border-[#2C2A3B]">
-                      {post.replies.map((reply) => {
-                        const canDeleteReply = canDeleteWallItem(
-                          reply,
-                          actorKey,
-                          isProfileOwner,
-                        );
-                        const replyTime = formatRelativeTime(reply.createdAt);
+                    <div className="mt-3.5">
+                      {!isRepliesCollapsed && (
+                        <ul className="space-y-3.5 border-l-2 border-[#F5D0E6] pl-3.5 dark:border-[#2C2A3B]">
+                          {post.replies.map((reply) => {
+                            const canDeleteReply = canDeleteWallItem(
+                              reply,
+                              actorKey,
+                              isProfileOwner,
+                            );
+                            const replyTime = formatRelativeTime(
+                              reply.createdAt,
+                            );
+                            const nestedReplyTarget = {
+                              postId: post.id,
+                              replyId: reply.id,
+                              authorKey: reply.authorKey,
+                              authorName: reply.authorName,
+                              authorAvatar: reply.authorAvatar,
+                            };
+                            const isReplyingToThisReply = isSameReplyTarget(
+                              replyTarget,
+                              nestedReplyTarget,
+                            );
+                            const replyReactionKey = `reply:${post.id}:${reply.id}`;
+                            const replyMenuKey = `reply:${post.id}:${reply.id}`;
 
-                        return (
-                          <li className="min-w-0" key={reply.id}>
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex min-w-0 items-center gap-2">
-                                {onOpenProfile ? (
-                                  <button
-                                    aria-label={`View ${reply.authorName}'s profile`}
-                                    className="shrink-0 cursor-pointer rounded-full transition hover:opacity-85 hover:ring-2 hover:ring-[#FF7FC0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0]"
-                                    onClick={() => handleOpenAuthorProfile(reply)}
-                                    title={`View ${reply.authorName}'s profile`}
-                                    type="button"
-                                  >
+                            return (
+                              <li className="min-w-0" key={reply.id}>
+                                <div className="flex items-center gap-2">
+                                  {onOpenProfile ? (
+                                    <button
+                                      aria-label={`View ${reply.authorName}'s profile`}
+                                      className="shrink-0 cursor-pointer rounded-full transition hover:opacity-85 hover:ring-2 hover:ring-[#FF7FC0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0]"
+                                      onClick={() =>
+                                        handleOpenAuthorProfile(reply)
+                                      }
+                                      title={`View ${reply.authorName}'s profile`}
+                                      type="button"
+                                    >
+                                      <MemberAvatar
+                                        avatar={reply.authorAvatar}
+                                        name={reply.authorName}
+                                        sizeClass="size-6"
+                                        textClass="text-[10px]"
+                                      />
+                                    </button>
+                                  ) : (
                                     <MemberAvatar
                                       avatar={reply.authorAvatar}
                                       name={reply.authorName}
                                       sizeClass="size-6"
                                       textClass="text-[10px]"
                                     />
-                                  </button>
-                                ) : (
-                                  <MemberAvatar
-                                    avatar={reply.authorAvatar}
-                                    name={reply.authorName}
-                                    sizeClass="size-6"
-                                    textClass="text-[10px]"
-                                  />
+                                  )}
+
+                                  <div className="flex min-w-0 flex-wrap items-center gap-1">
+                                    {onOpenProfile ? (
+                                      <button
+                                        className="max-w-full cursor-pointer truncate text-[13px] font-bold text-[#18181B] transition hover:text-[#A12661] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:text-[#F5F5F7] dark:hover:text-[#F472B6]"
+                                        onClick={() =>
+                                          handleOpenAuthorProfile(reply)
+                                        }
+                                        title={`View ${reply.authorName}'s profile`}
+                                        type="button"
+                                      >
+                                        {reply.authorName}
+                                      </button>
+                                    ) : (
+                                      <span className="truncate text-[13px] font-bold text-[#18181B] dark:text-[#F5F5F7]">
+                                        {reply.authorName}
+                                      </span>
+                                    )}
+
+                                    {reply.replyToAuthorName && (
+                                      <>
+                                        <ChevronRight
+                                          aria-hidden="true"
+                                          className="size-3.5 shrink-0 text-[#9CA3AF] dark:text-[#6E7085]"
+                                        />
+                                        {onOpenProfile ? (
+                                          <button
+                                            className="max-w-full cursor-pointer truncate text-[12.5px] font-semibold text-[#A12661] transition hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:text-[#F472B6]"
+                                            onClick={() =>
+                                              handleOpenAuthorProfile({
+                                                authorKey:
+                                                  reply.replyToAuthorKey ||
+                                                  reply.replyToAuthorName,
+                                                authorName:
+                                                  reply.replyToAuthorName,
+                                                authorAvatar:
+                                                  reply.replyToAuthorAvatar ||
+                                                  "",
+                                              })
+                                            }
+                                            title={`Replying to ${reply.replyToAuthorName}`}
+                                            type="button"
+                                          >
+                                            {reply.replyToAuthorName}
+                                          </button>
+                                        ) : (
+                                          <span className="truncate text-[12.5px] font-semibold text-[#A12661] dark:text-[#F472B6]">
+                                            {reply.replyToAuthorName}
+                                          </span>
+                                        )}
+                                      </>
+                                    )}
+
+                                    {replyTime && (
+                                      <>
+                                        <span
+                                          aria-hidden="true"
+                                          className="text-[12px] text-[#9CA3AF] dark:text-[#6E7085]"
+                                        >
+                                          ·
+                                        </span>
+                                        <time
+                                          className="text-[12px] font-medium text-[#777777] dark:text-[#848699]"
+                                          dateTime={reply.createdAt}
+                                        >
+                                          {replyTime}
+                                        </time>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {reply.text && (
+                                  <p className="mt-1 pl-8 whitespace-pre-wrap break-words wrap-anywhere text-[13px] leading-[1.5] text-[#262626] dark:text-[#D4D4DF]">
+                                    {reply.text}
+                                  </p>
                                 )}
-                                {onOpenProfile ? (
+
+                                {reply.photo && (
+                                  <div className="mt-2 pl-8">
+                                    <button
+                                      aria-label={`Open photo shared by ${reply.authorName}`}
+                                      className="group relative inline-block max-w-full cursor-zoom-in overflow-hidden rounded-xl border border-black/5 transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-white/10"
+                                      onClick={() =>
+                                        setLightboxPhoto({
+                                          src: reply.photo,
+                                          alt: `Shared by ${reply.authorName}`,
+                                          caption: `Shared by ${reply.authorName}`,
+                                        })
+                                      }
+                                      title="Click to view larger"
+                                      type="button"
+                                    >
+                                      <img
+                                        alt={`Shared by ${reply.authorName}`}
+                                        className="max-h-[188px] max-w-full object-cover transition duration-200 group-hover:scale-[1.015] sm:max-w-[240px]"
+                                        src={reply.photo}
+                                      />
+                                    </button>
+                                  </div>
+                                )}
+
+                                {renderReactionPills(
+                                  reply.reactions,
+                                  (emoji) =>
+                                    handleToggleReplyReaction(
+                                      post.id,
+                                      reply.id,
+                                      emoji,
+                                    ),
+                                  true,
+                                )}
+
+                                {/* Reply actions: Reply on anybody's comment, React, More/Delete */}
+                                <div className="mt-2 flex items-center gap-1.5 pl-8">
                                   <button
-                                    className="max-w-full cursor-pointer truncate text-[13px] font-bold text-[#18181B] transition hover:text-[#A12661] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:text-[#F5F5F7] dark:hover:text-[#F472B6]"
-                                    onClick={() => handleOpenAuthorProfile(reply)}
-                                    title={`View ${reply.authorName}'s profile`}
+                                    aria-expanded={isReplyingToThisReply}
+                                    aria-label={`Reply to ${reply.authorName}`}
+                                    className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-full px-2 text-[11.5px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${isReplyingToThisReply
+                                        ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                                        : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+                                      }`}
+                                    onClick={() =>
+                                      handleToggleReplyTarget(nestedReplyTarget)
+                                    }
+                                    title={`Reply to ${reply.authorName}`}
                                     type="button"
                                   >
-                                    {reply.authorName}
-                                  </button>
-                                ) : (
-                                  <span className="truncate text-[13px] font-bold text-[#18181B] dark:text-[#F5F5F7]">
-                                    {reply.authorName}
-                                  </span>
-                                )}
-                                {replyTime && (
-                                  <>
-                                    <span
+                                    <CornerUpLeft
                                       aria-hidden="true"
-                                      className="text-[12px] text-[#9CA3AF] dark:text-[#6E7085]"
-                                    >
-                                      ·
-                                    </span>
-                                    <time
-                                      className="text-[12px] font-medium text-[#777777] dark:text-[#848699]"
-                                      dateTime={reply.createdAt}
-                                    >
-                                      {replyTime}
-                                    </time>
-                                  </>
-                                )}
-                              </div>
+                                      className="size-3"
+                                    />
+                                    <span>Reply</span>
+                                  </button>
 
-                              {canDeleteReply && (
-                                <button
-                                  aria-label={`Delete reply by ${reply.authorName}`}
-                                  className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#777777] transition hover:bg-[#FEF2F2] hover:text-[#DC2626] dark:text-[#848699] dark:hover:bg-[#2B171D] dark:hover:text-[#F87171]"
-                                  onClick={() => handleDeleteReply(post.id, reply.id)}
-                                  title="Delete reply"
-                                  type="button"
-                                >
-                                  <Trash2 aria-hidden="true" className="size-3.5" />
-                                </button>
-                              )}
-                            </div>
+                                  <div
+                                    className="relative"
+                                    data-wall-popover={`reaction-reply-${reply.id}`}
+                                  >
+                                    <button
+                                      aria-expanded={
+                                        reactionPickerKey === replyReactionKey
+                                      }
+                                      aria-haspopup="menu"
+                                      aria-label={`React to ${reply.authorName}'s reply`}
+                                      className={`flex size-6 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${reactionPickerKey === replyReactionKey
+                                          ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                                          : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+                                        }`}
+                                      onClick={() => {
+                                        setShowComposerEmoji(false);
+                                        setShowReplyEmoji(false);
+                                        setMenuItemKey(null);
+                                        setReactionPickerKey((current) =>
+                                          current === replyReactionKey
+                                            ? null
+                                            : replyReactionKey,
+                                        );
+                                      }}
+                                      title="Add reaction"
+                                      type="button"
+                                    >
+                                      <SmilePlus
+                                        aria-hidden="true"
+                                        className="size-3"
+                                      />
+                                    </button>
 
-                            <p className="mt-1 pl-8 whitespace-pre-wrap break-words wrap-anywhere text-[13px] leading-[1.5] text-[#262626] dark:text-[#D4D4DF]">
-                              {reply.text}
-                            </p>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                                    {reactionPickerKey === replyReactionKey && (
+                                      <div
+                                        aria-label="Choose a reaction"
+                                        className="absolute bottom-full left-0 z-20 mb-2 flex items-center gap-1 rounded-full border border-[#F3DCE9] bg-white px-2 py-1 shadow-[0_12px_30px_rgba(0,0,0,0.14)] dark:border-[#322C42] dark:bg-[#1A1925] dark:shadow-[0_14px_32px_rgba(0,0,0,0.5)]"
+                                        role="menu"
+                                      >
+                                        {WALL_REACTION_EMOJIS.map((emoji) => {
+                                          const active =
+                                            Array.isArray(
+                                              reply.reactions?.[emoji],
+                                            ) &&
+                                            reply.reactions[emoji].includes(
+                                              actorKey,
+                                            );
+                                          return (
+                                            <button
+                                              aria-label={`React with ${emoji}`}
+                                              className={`flex size-8 cursor-pointer items-center justify-center rounded-full text-[16px] transition hover:scale-110 ${active
+                                                  ? "bg-[#FDF2F8] ring-1 ring-[#B5467A] dark:bg-[#2A1526] dark:ring-[#6E2F54]"
+                                                  : "hover:bg-[#FFF0F7] dark:hover:bg-[#2A1526]"
+                                                }`}
+                                              key={emoji}
+                                              onClick={() =>
+                                                handleToggleReplyReaction(
+                                                  post.id,
+                                                  reply.id,
+                                                  emoji,
+                                                )
+                                              }
+                                              role="menuitem"
+                                              type="button"
+                                            >
+                                              {emoji}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {canDeleteReply && (
+                                    <div
+                                      className="relative"
+                                      data-wall-popover={`menu-reply-${reply.id}`}
+                                    >
+                                      <button
+                                        aria-expanded={
+                                          menuItemKey === replyMenuKey
+                                        }
+                                        aria-haspopup="menu"
+                                        aria-label={`Reply options for ${reply.authorName}`}
+                                        className={`flex size-6 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${menuItemKey === replyMenuKey
+                                            ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                                            : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+                                          }`}
+                                        onClick={() => {
+                                          setShowComposerEmoji(false);
+                                          setShowReplyEmoji(false);
+                                          setReactionPickerKey(null);
+                                          setMenuItemKey((current) =>
+                                            current === replyMenuKey
+                                              ? null
+                                              : replyMenuKey,
+                                          );
+                                        }}
+                                        title="More options"
+                                        type="button"
+                                      >
+                                        <MoreHorizontal
+                                          aria-hidden="true"
+                                          className="size-3"
+                                        />
+                                      </button>
+
+                                      {menuItemKey === replyMenuKey && (
+                                        <div
+                                          className="absolute bottom-full left-0 z-20 mb-2 min-w-[138px] rounded-xl border border-[#ECEEF2] bg-white p-1 shadow-[0_12px_30px_rgba(0,0,0,0.14)] dark:border-[#322C42] dark:bg-[#1A1925] dark:shadow-[0_14px_32px_rgba(0,0,0,0.5)]"
+                                          role="menu"
+                                        >
+                                          <button
+                                            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[12px] font-medium text-[#DC2626] transition hover:bg-[#FEF2F2] dark:text-[#F87171] dark:hover:bg-[#2B171D]"
+                                            onClick={() =>
+                                              handleDeleteReply(
+                                                post.id,
+                                                reply.id,
+                                              )
+                                            }
+                                            role="menuitem"
+                                            type="button"
+                                          >
+                                            <Trash2
+                                              aria-hidden="true"
+                                              className="size-3.5 shrink-0"
+                                            />
+                                            <span>Delete reply</span>
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Inline reply composer directly beneath the specific reply being answered */}
+                                {isReplyingToThisReply &&
+                                  renderInlineReplyComposer("ml-8")}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+
+                      <button
+                        aria-expanded={!isRepliesCollapsed}
+                        className="mt-2.5 inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-[#777777] transition hover:text-[#A12661] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:text-[#848699] dark:hover:text-[#F472B6]"
+                        onClick={() => toggleCollapseReplies(post.id)}
+                        type="button"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="inline-block h-[1.5px] w-5 rounded-full bg-[#D8C5D0] dark:bg-[#38344A]"
+                        />
+                        {isRepliesCollapsed ? (
+                          <>
+                            <span>
+                              View {post.replies.length}{" "}
+                              {post.replies.length === 1 ? "reply" : "replies"}
+                            </span>
+                            <ChevronDown
+                              aria-hidden="true"
+                              className="size-3.5"
+                            />
+                          </>
+                        ) : (
+                          <>
+                            <span>Hide replies</span>
+                            <ChevronUp
+                              aria-hidden="true"
+                              className="size-3.5"
+                            />
+                          </>
+                        )}
+                      </button>
+                    </div>
                   )}
                 </div>
               </li>

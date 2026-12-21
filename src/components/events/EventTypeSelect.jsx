@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 
 export default function EventTypeSelect({
   id,
   label,
   value,
+  selectedValues = [],
+  multiple = false,
+  allOptionLabel = "All categories",
   onChange,
   options,
   isDark,
@@ -39,7 +42,7 @@ export default function EventTypeSelect({
       const below = window.innerHeight - rect.bottom - gap - padding;
       const above = rect.top - gap - padding;
       const openAbove = below < 160 && above > below;
-      const maxHeight = Math.min(220, Math.max(0, openAbove ? above : below));
+      const maxHeight = Math.min(260, Math.max(0, openAbove ? above : below));
       setMenuPosition({
         left: rect.left,
         top: openAbove ? Math.max(padding, rect.top - gap - maxHeight) : rect.bottom + gap,
@@ -57,12 +60,18 @@ export default function EventTypeSelect({
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen) return;
-    const selectedIndex = options.indexOf(value);
-    menuRef.current?.querySelectorAll('[role="option"]')[
-      selectedIndex >= 0 ? selectedIndex : 0
-    ]?.focus();
-  }, [isOpen, options, value]);
+    if (!isOpen || menuRef.current?.contains(document.activeElement)) return;
+    const items = menuRef.current?.querySelectorAll('[role="option"]');
+    if (!items?.length) return;
+    if (multiple) {
+      const firstSelected = selectedValues[0];
+      const idx = firstSelected ? options.indexOf(firstSelected) + 1 : 0;
+      items[idx >= 0 && idx < items.length ? idx : 0]?.focus();
+    } else {
+      const selectedIndex = options.indexOf(value);
+      items[selectedIndex >= 0 ? selectedIndex : 0]?.focus();
+    }
+  }, [isOpen, multiple, options, selectedValues, value]);
 
   const moveFocus = (event, direction) => {
     const items = Array.from(menuRef.current?.querySelectorAll('[role="option"]') || []);
@@ -70,15 +79,48 @@ export default function EventTypeSelect({
     items[(index + direction + items.length) % items.length]?.focus();
   };
 
+  const handleOptionKeyDown = (event) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      moveFocus(event, 1);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      moveFocus(event, -1);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      setIsOpen(false);
+      triggerRef.current?.focus();
+    }
+  };
+
+  const triggerText = multiple
+    ? selectedValues.length === 0
+      ? allOptionLabel
+      : selectedValues.length === 1
+        ? selectedValues[0]
+        : `${selectedValues[0]} +${selectedValues.length - 1}`
+    : value || "Select a category";
+
+  const toggleMultiOption = (option) => {
+    const exists = selectedValues.includes(option);
+    const nextValues = exists
+      ? selectedValues.filter((item) => item !== option)
+      : [...selectedValues, option];
+    onChange(nextValues);
+  };
+
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-medium" htmlFor={id} id={`${id}-label`}>{label}</label>
+      <label className="text-[10px] font-medium" htmlFor={id} id={`${id}-label`}>
+        {label}
+      </label>
       <div className="relative" ref={containerRef}>
         <button
           aria-controls={`${id}-options`}
           aria-expanded={isOpen}
           aria-haspopup="listbox"
-          className={`flex h-10 w-full items-center justify-between rounded-full border px-4 pr-10 text-left text-xs outline-none transition focus:border-[#ff7fc0] ${
+          className={`flex h-10 w-full cursor-pointer items-center justify-between rounded-full border px-4 pr-10 text-left text-xs outline-none transition focus:border-[#ff7fc0] ${
             isHeader
               ? isDark
                 ? "border-white/10 bg-[#202630] text-white"
@@ -95,75 +137,93 @@ export default function EventTypeSelect({
               setIsOpen(true);
             } else if (event.key === "Escape" && isOpen) {
               event.preventDefault();
+              event.stopPropagation();
               setIsOpen(false);
             }
           }}
           ref={triggerRef}
           type="button"
         >
-          <span>{value || "Select a type"}</span>
+          <span className="truncate">{triggerText}</span>
           <ChevronDown aria-hidden="true" className="absolute right-3.5 text-current/60" size={15} />
         </button>
       </div>
-      {isOpen && menuPosition && createPortal(
-        <div
-          aria-labelledby={`${id}-label`}
-          className={`fixed z-[1200] overflow-y-auto rounded-[14px] border p-[5px] shadow-xl ${
-            isHeader
-              ? isDark
-                ? "border-white/10 bg-[#1A212B]"
-                : "border-gray-200 bg-white"
-              : isDark
-                ? "border-white/10 bg-[#382a35]"
-                : "border-[#efd3df] bg-white"
-          }`}
-          id={`${id}-options`}
-          ref={menuRef}
-          role="listbox"
-          style={{
-            left: menuPosition.left,
-            top: menuPosition.top,
-            width: menuPosition.width,
-            maxHeight: menuPosition.maxHeight,
-          }}
-        >
-          {options.map((option) => (
-            <button
-              aria-selected={value === option}
-              className="event-type-option block w-full rounded-[9px] border-0 px-3 py-2.5 text-left text-xs"
-              key={option}
-              onClick={() => {
-                onChange(option);
-                setIsOpen(false);
-                triggerRef.current?.focus();
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowDown") {
-                  event.preventDefault();
-                  moveFocus(event, 1);
-                } else if (event.key === "ArrowUp") {
-                  event.preventDefault();
-                  moveFocus(event, -1);
-                } else if (event.key === "Escape") {
-                  event.preventDefault();
-                  setIsOpen(false);
-                  triggerRef.current?.focus();
-                }
-              }}
-              role="option"
-              style={{
-                background: value === option ? "rgba(255,127,192,.16)" : "transparent",
-                color: isDark ? "#fff" : "#262626",
-                cursor: "pointer",
-              }}
-              type="button"
-            >
-              {option}
-            </button>
-          ))}
-        </div>,
-        document.body,
-      )}
+      {isOpen &&
+        menuPosition &&
+        createPortal(
+          <div
+            aria-labelledby={`${id}-label`}
+            aria-multiselectable={multiple || undefined}
+            className={`fixed z-[1200] overflow-y-auto rounded-[14px] border p-[5px] shadow-xl ${
+              isHeader
+                ? isDark
+                  ? "border-white/10 bg-[#1A212B]"
+                  : "border-gray-200 bg-white"
+                : isDark
+                  ? "border-white/10 bg-[#382a35]"
+                  : "border-[#efd3df] bg-white"
+            }`}
+            id={`${id}-options`}
+            ref={menuRef}
+            role="listbox"
+            style={{
+              left: menuPosition.left,
+              top: menuPosition.top,
+              width: menuPosition.width,
+              maxHeight: menuPosition.maxHeight,
+            }}
+          >
+            {multiple && (
+              <button
+                aria-selected={selectedValues.length === 0}
+                className="event-type-option flex w-full items-center justify-between gap-2 rounded-[9px] border-0 px-3 py-2.5 text-left text-xs"
+                onClick={() => onChange([])}
+                onKeyDown={handleOptionKeyDown}
+                role="option"
+                style={{
+                  background: selectedValues.length === 0 ? "rgba(255,127,192,.16)" : "transparent",
+                  color: isDark ? "#fff" : "#262626",
+                  cursor: "pointer",
+                }}
+                type="button"
+              >
+                <span className="truncate">{allOptionLabel}</span>
+                {selectedValues.length === 0 && <Check className="shrink-0 text-[#ff65ac]" size={14} />}
+              </button>
+            )}
+            {options.map((option) => {
+              const isSelected = multiple ? selectedValues.includes(option) : value === option;
+              return (
+                <button
+                  aria-selected={isSelected}
+                  className="event-type-option flex w-full items-center justify-between gap-2 rounded-[9px] border-0 px-3 py-2.5 text-left text-xs"
+                  key={option}
+                  onClick={() => {
+                    if (multiple) {
+                      toggleMultiOption(option);
+                    } else {
+                      onChange(option);
+                      setIsOpen(false);
+                      triggerRef.current?.focus();
+                    }
+                  }}
+                  onKeyDown={handleOptionKeyDown}
+                  role="option"
+                  style={{
+                    background: isSelected ? "rgba(255,127,192,.16)" : "transparent",
+                    color: isDark ? "#fff" : "#262626",
+                    cursor: "pointer",
+                  }}
+                  type="button"
+                >
+                  <span className="truncate">{option}</span>
+                  {multiple && isSelected && <Check className="shrink-0 text-[#ff65ac]" size={14} />}
+                </button>
+              );
+            })}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

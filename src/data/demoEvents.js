@@ -4,12 +4,12 @@ export const DEMO_EVENTS = [
   {
     id: "demo-poznan-coffee",
     title: "Coffee & good company",
-    category: "Social",
+    category: "Coffee & Cafés",
     date: "Today · 17:00",
     people: "3 people",
     attendeesCount: 3,
     maxParticipants: 12,
-    price: "Free",
+    lgbtFriendly: true,
     description:
       "Take a break, enjoy a good coffee, and meet friendly people from Poznań.",
     address: "Old Market Square, Poznań",
@@ -21,12 +21,11 @@ export const DEMO_EVENTS = [
   {
     id: "demo-poznan-cytadela",
     title: "Walk in Cytadela Park",
-    category: "Outdoor & Active",
+    category: "Hiking & Nature",
     date: "Tomorrow · 11:00",
     people: "5 people",
     attendeesCount: 5,
     maxParticipants: 10,
-    price: "Free",
     description:
       "Join us for a relaxed walk through Cytadela Park. Bring comfortable shoes and enjoy the fresh air.",
     address: "Cytadela Park, Poznań",
@@ -38,12 +37,11 @@ export const DEMO_EVENTS = [
   {
     id: "demo-poznan-malta",
     title: "Sunset by Lake Malta",
-    category: "Sightseeing",
+    category: "City Walks & Sightseeing",
     date: "Saturday · 18:30",
     people: "2 people",
     attendeesCount: 2,
     maxParticipants: 8,
-    price: "Free",
     description:
       "Watch the sunset by Lake Malta and meet new people. Feel free to bring a snack to share.",
     address: "Lake Malta, Poznań",

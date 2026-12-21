@@ -396,6 +396,334 @@ export const INTERESTS = [
       ],
     },
   },
+  {
+    id: "dancing",
+    label: "Dancing",
+    icon: {
+      viewBox: "0 0 18 16",
+      elements: [
+        {
+          tag: "circle",
+          cx: "9",
+          cy: "3",
+          r: "1.6",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+        },
+        {
+          tag: "path",
+          d: "M6 15L8 9L5 7.5M12 15L10 9L13.5 7",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
+        },
+        {
+          tag: "path",
+          d: "M8 9H10",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinecap: "round",
+        },
+      ],
+    },
+  },
+  {
+    id: "hiking",
+    label: "Hiking",
+    icon: {
+      viewBox: "0 0 18 16",
+      elements: [
+        {
+          tag: "path",
+          d: "M3 14L7.5 5L10 9L12 6.5L15 14H3Z",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
+        },
+        {
+          tag: "path",
+          d: "M11.5 3.5V7",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinecap: "round",
+        },
+      ],
+    },
+  },
+  {
+    id: "reading",
+    label: "Reading",
+    icon: {
+      viewBox: "0 0 18 16",
+      elements: [
+        {
+          tag: "path",
+          d: "M2 3.5C4 2.5 6.5 2.5 9 4C11.5 2.5 14 2.5 16 3.5V13C14 12 11.5 12 9 13.5C6.5 12 4 12 2 13V3.5Z",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinejoin: "round",
+        },
+        {
+          tag: "path",
+          d: "M9 4V13.5",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+        },
+      ],
+    },
+  },
+  {
+    id: "movies",
+    label: "Movies",
+    icon: {
+      viewBox: "0 0 18 16",
+      elements: [
+        {
+          tag: "rect",
+          x: "2",
+          y: "3",
+          width: "14",
+          height: "10",
+          rx: "1.5",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+        },
+        {
+          tag: "path",
+          d: "M7.5 6.2L11.5 8L7.5 9.8V6.2Z",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinejoin: "round",
+        },
+      ],
+    },
+  },
+  {
+    id: "coffee",
+    label: "Coffee",
+    icon: {
+      viewBox: "0 0 18 16",
+      elements: [
+        {
+          tag: "path",
+          d: "M3 6H12V11C12 12.6569 10.6569 14 9 14H6C4.34315 14 3 12.6569 3 11V6Z",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+        },
+        {
+          tag: "path",
+          d: "M12 7.5H13.5C14.6046 7.5 15.5 8.39543 15.5 9.5C15.5 10.6046 14.6046 11.5 13.5 11.5H12",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+        },
+        {
+          tag: "path",
+          d: "M6 2.5V4M9 2V4",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinecap: "round",
+        },
+      ],
+    },
+  },
+  {
+    id: "cycling",
+    label: "Cycling",
+    icon: {
+      viewBox: "0 0 18 16",
+      elements: [
+        {
+          tag: "circle",
+          cx: "4.5",
+          cy: "11.5",
+          r: "2.5",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+        },
+        {
+          tag: "circle",
+          cx: "13.5",
+          cy: "11.5",
+          r: "2.5",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+        },
+        {
+          tag: "path",
+          d: "M4.5 11.5L8 6.5H11L13.5 11.5M8 6.5L10.5 11.5H7",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
+        },
+      ],
+    },
+  },
+  {
+    id: "boardgames",
+    label: "Board games",
+    icon: {
+      viewBox: "0 0 18 16",
+      elements: [
+        {
+          tag: "rect",
+          x: "2.5",
+          y: "2.5",
+          width: "13",
+          height: "11",
+          rx: "2",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+        },
+        {
+          tag: "circle",
+          cx: "6.5",
+          cy: "6.5",
+          r: "1",
+          fill: "currentColor",
+        },
+        {
+          tag: "circle",
+          cx: "11.5",
+          cy: "9.5",
+          r: "1",
+          fill: "currentColor",
+        },
+      ],
+    },
+  },
+  {
+    id: "fitness",
+    label: "Fitness",
+    icon: {
+      viewBox: "0 0 18 16",
+      elements: [
+        {
+          tag: "path",
+          d: "M2 8H4M14 8H16M4 5.5V10.5M14 5.5V10.5M6 8H12",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinecap: "round",
+        },
+        {
+          tag: "path",
+          d: "M6 6V10M12 6V10",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinecap: "round",
+        },
+      ],
+    },
+  },
+  {
+    id: "pets",
+    label: "Pets",
+    icon: {
+      viewBox: "0 0 18 16",
+      elements: [
+        {
+          tag: "circle",
+          cx: "5",
+          cy: "5",
+          r: "1.4",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+        },
+        {
+          tag: "circle",
+          cx: "9",
+          cy: "3.8",
+          r: "1.4",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+        },
+        {
+          tag: "circle",
+          cx: "13",
+          cy: "5",
+          r: "1.4",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+        },
+        {
+          tag: "path",
+          d: "M5.2 10.2C5.2 8.2 6.8 7 9 7C11.2 7 12.8 8.2 12.8 10.2C12.8 12.2 11.2 13.5 9 13.5C6.8 13.5 5.2 12.2 5.2 10.2Z",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+        },
+      ],
+    },
+  },
+  {
+    id: "fashion",
+    label: "Fashion",
+    icon: {
+      viewBox: "0 0 18 16",
+      elements: [
+        {
+          tag: "path",
+          d: "M6 2.5L9 4.5L12 2.5L15 5L13 7V14H5V7L3 5L6 2.5Z",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinejoin: "round",
+        },
+      ],
+    },
+  },
+  {
+    id: "theater",
+    label: "Theater",
+    icon: {
+      viewBox: "0 0 18 16",
+      elements: [
+        {
+          tag: "path",
+          d: "M3 4.5C3 3.67157 3.67157 3 4.5 3H13.5C14.3284 3 15 3.67157 15 4.5V8C15 11.0376 12.5376 13.5 9.5 13.5H8.5C5.46243 13.5 3 11.0376 3 8V4.5Z",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+        },
+        {
+          tag: "path",
+          d: "M6.5 7.2C6.8 7.8 7.4 8.2 8 8.2M10 8.2C10.6 8.2 11.2 7.8 11.5 7.2",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinecap: "round",
+        },
+      ],
+    },
+  },
+  {
+    id: "nature",
+    label: "Nature",
+    icon: {
+      viewBox: "0 0 18 16",
+      elements: [
+        {
+          tag: "path",
+          d: "M9 14V8",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinecap: "round",
+        },
+        {
+          tag: "path",
+          d: "M9 9C9 5.5 6 3 3.5 3.5C4 7 6.5 9 9 9Z",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinejoin: "round",
+        },
+        {
+          tag: "path",
+          d: "M9 8C9 4.8 12 2.5 14.5 3C14 6.2 11.8 8 9 8Z",
+          stroke: "currentColor",
+          strokeWidth: "1.5",
+          strokeLinejoin: "round",
+        },
+      ],
+    },
+  },
 ];
 
 function toLookupKey(value) {
