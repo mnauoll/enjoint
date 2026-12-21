@@ -1,10 +1,15 @@
 import { useState, useRef } from "react";
+import { useAuthShell } from "../../auth/authShellContext";
+import ImageCropDialog from "../../events/ImageCropDialog";
 import { PrimaryButton, StepHeading } from "../RegistrationUI";
 
 const Step4PhotoBio = ({ onNext, initialData }) => {
+  const { isDark } = useAuthShell();
   const [photo, setPhoto] = useState(initialData?.photo || null);
+  const [rawPhoto, setRawPhoto] = useState(initialData?.photo || null);
   const [photoName, setPhotoName] = useState(initialData?.photoName || "");
   const [bio, setBio] = useState(initialData?.bio || "");
+  const [cropDraft, setCropDraft] = useState(null);
 
   const [errors, setErrors] = useState({
     photo: "",
@@ -13,30 +18,44 @@ const Step4PhotoBio = ({ onNext, initialData }) => {
 
   const fileInputRef = useRef(null);
 
-  // Открытие файлового диалога
   const handleTriggerUpload = () => {
     fileInputRef.current?.click();
   };
 
-  // Выбор файла с компьютера
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith("image/")) {
-        setErrors((prev) => ({
-          ...prev,
-          photo: "Please select an image file.",
-        }));
-        return;
-      }
+    e.target.value = "";
+    if (!file) return;
 
-      setPhotoName(file.name);
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setPhoto(event.target?.result);
+    if (!file.type.startsWith("image/")) {
+      setErrors((prev) => ({
+        ...prev,
+        photo: "Please select an image file.",
+      }));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const result = event.target?.result;
+      if (typeof result === "string") {
+        setCropDraft({ src: result, name: file.name });
         setErrors((prev) => ({ ...prev, photo: "" }));
-      };
-      reader.readAsDataURL(file);
+      }
+    };
+    reader.onerror = () => {
+      setErrors((prev) => ({
+        ...prev,
+        photo: "Could not read the selected image.",
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleReopenCrop = () => {
+    const source = rawPhoto || photo;
+    if (source) {
+      setCropDraft({ src: source, name: photoName || "Profile photo" });
     }
   };
 
@@ -78,10 +97,9 @@ const Step4PhotoBio = ({ onNext, initialData }) => {
 
       <form
         onSubmit={handleSubmit}
-        className="flex w-[329px] max-w-full flex-col items-center gap-3"
+        className="my-auto flex w-[332px] max-w-full flex-col items-center gap-2.5"
         noValidate
       >
-        {/* Скрытый инпут загрузки файла */}
         <input
           ref={fileInputRef}
           type="file"
@@ -93,7 +111,7 @@ const Step4PhotoBio = ({ onNext, initialData }) => {
         {/* Секция загрузки аватара */}
         <div className="flex flex-col items-center">
           <div
-            className={`relative mb-1 flex size-20 cursor-pointer items-center justify-center rounded-full border bg-[#f4f4f4] transition-[border-color,transform] duration-150 hover:scale-[1.03] dark:border-white/[0.08] dark:bg-dark-surface ${errors.photo ? "border-danger" : "border-[#e8e6ea]"}`}
+            className={`relative mb-1.5 flex size-20 cursor-pointer items-center justify-center rounded-full border bg-[#f4f4f4] transition-[border-color,transform] duration-150 hover:scale-[1.03] dark:border-white/[0.08] dark:bg-dark-surface ${errors.photo ? "border-danger" : "border-[#e8e6ea]"}`}
             onClick={handleTriggerUpload}
           >
             {photo ? (
@@ -103,7 +121,6 @@ const Step4PhotoBio = ({ onNext, initialData }) => {
                 className="size-full rounded-full object-cover"
               />
             ) : (
-              /* Камера по параметрам Figma 26.67x21.33 */
               <svg width="27" height="22" viewBox="0 0 27 22" fill="none">
                 <path
                   d="M1 7C1 5.89543 1.89543 5 3 5H7L9 2H18L20 5H24C25.1046 5 26 5.89543 26 7V19C26 20.1046 25.1046 21 24 21H3C1.89543 21 1 20.1046 1 19V7Z"
@@ -122,13 +139,17 @@ const Step4PhotoBio = ({ onNext, initialData }) => {
               </svg>
             )}
 
-            {/* Синяя кнопка карандаша (30x30px из Figma) */}
             <button
               type="button"
-              className="absolute right-0 bottom-0 flex size-[30px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#52c3ff] p-0 shadow-[0_2px_6px_rgba(0,0,0,0.1)] transition-transform duration-150 hover:scale-110 dark:border-dark-card"
+              aria-label={photo ? "Adjust or change photo" : "Upload photo"}
+              className="absolute right-0 bottom-0 flex size-[28px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#52c3ff] p-0 shadow-[0_2px_6px_rgba(0,0,0,0.1)] transition-transform duration-150 hover:scale-110 dark:border-dark-card"
               onClick={(e) => {
                 e.stopPropagation();
-                handleTriggerUpload();
+                if (photo) {
+                  handleReopenCrop();
+                } else {
+                  handleTriggerUpload();
+                }
               }}
             >
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
@@ -143,36 +164,45 @@ const Step4PhotoBio = ({ onNext, initialData }) => {
             </button>
           </div>
 
-          {/* Текстовая ссылка под аватаром */}
-          <button
-            type="button"
-            className="cursor-pointer border-0 bg-transparent p-0 text-[15px] leading-[18px] font-normal text-ink underline dark:text-white"
-            onClick={handleTriggerUpload}
-          >
-            {photo ? "Change photo" : "Upload photo"}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              className="cursor-pointer border-0 bg-transparent p-0 text-[14px] leading-[18px] font-normal text-ink underline dark:text-white"
+              onClick={handleTriggerUpload}
+            >
+              {photo ? "Change photo" : "Upload photo"}
+            </button>
+            {photo && (
+              <button
+                type="button"
+                className="cursor-pointer border-0 bg-transparent p-0 text-[14px] leading-[18px] font-normal text-muted underline hover:text-ink dark:text-white/70 dark:hover:text-white"
+                onClick={handleReopenCrop}
+              >
+                Adjust size & angle
+              </button>
+            )}
+          </div>
 
-          {/* Статус загрузки или ошибка */}
-          <div className="flex min-h-[18px] items-center justify-center">
+          <div className="mt-0.5 flex min-h-[18px] items-center justify-center">
             {errors.photo ? (
               <span className="block min-h-[18px] text-[13px] leading-[18px] text-danger">
                 {errors.photo}
               </span>
             ) : photoName ? (
-              <span className="text-[12px] font-normal text-muted dark:text-white/70">
-                {photoName} · Uploaded
+              <span className="max-w-[260px] truncate text-[12px] font-normal text-muted dark:text-white/70">
+                {photoName} · Ready
               </span>
             ) : null}
           </div>
         </div>
 
-        {/* Блок Bio (329px x 92px) */}
-        <div className="flex w-[329px] flex-col gap-1">
+        {/* Блок Bio */}
+        <div className="flex w-full flex-col gap-1">
           <label className="text-[13px] font-normal text-muted dark:text-white">
             Bio
           </label>
           <div
-            className={`box-border h-[92px] w-full rounded-[20px] border bg-white px-[18px] py-3 shadow-[0_8px_20px_rgba(0,0,0,0.06)] transition-colors dark:bg-dark-surface dark:border-white/[0.12] ${errors.bio ? "border-danger" : "border-transparent"}`}
+            className={`box-border h-[88px] w-full rounded-[20px] border bg-white px-[18px] py-3 shadow-[0_6px_16px_rgba(0,0,0,0.05)] transition-colors dark:bg-dark-surface dark:border-white/[0.12] ${errors.bio ? "border-danger" : "border-transparent"}`}
           >
             <textarea
               className="size-full resize-none border-0 bg-transparent text-[14px] leading-5 font-normal text-ink outline-none placeholder:text-[#b4b4b4] dark:text-white dark:placeholder:text-white/40"
@@ -188,14 +218,31 @@ const Step4PhotoBio = ({ onNext, initialData }) => {
         </div>
 
         {/* Кнопка Next */}
-        <div className="absolute inset-x-0 bottom-10 flex h-[86px] flex-col items-center justify-start">
+        <div className="absolute inset-x-0 bottom-7 flex h-[78px] flex-col items-center justify-start">
           <PrimaryButton type="submit">Next</PrimaryButton>
         </div>
       </form>
+
+      {cropDraft && (
+        <ImageCropDialog
+          aspect={1}
+          isDark={isDark}
+          onCancel={() => setCropDraft(null)}
+          onConfirm={(croppedDataUrl) => {
+            setRawPhoto(cropDraft.src);
+            setPhoto(croppedDataUrl);
+            setPhotoName(cropDraft.name);
+            setCropDraft(null);
+            setErrors((prev) => ({ ...prev, photo: "" }));
+          }}
+          outputWidth={512}
+          round
+          src={cropDraft.src}
+          title="Adjust your photo"
+        />
+      )}
     </>
   );
 };
-
-// Список 14 интересов с иконками
 
 export default Step4PhotoBio;

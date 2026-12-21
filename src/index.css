@@ -38,6 +38,43 @@
   }
 }
 
+@keyframes auth-perimeter-spin {
+  from {
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
+  }
+}
+
+@keyframes auth-orbit-axis-x {
+  0% {
+    transform: translate3d(56%, 0, 0);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  50% {
+    transform: translate3d(-56%, 0, 0);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  100% {
+    transform: translate3d(56%, 0, 0);
+  }
+}
+
+@keyframes auth-orbit-axis-y {
+  0% {
+    transform: translate3d(0, 56%, 0);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  50% {
+    transform: translate3d(0, -56%, 0);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  100% {
+    transform: translate3d(0, 56%, 0);
+  }
+}
+
 @layer base {
   *,
   *::before,
@@ -110,4 +147,213 @@
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+.auth-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #ff7fc0 transparent;
+}
+
+.auth-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.auth-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.auth-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #ff7fc0 0%, #ff813e 100%);
+  border-radius: 999px;
+}
+
+.dark .auth-scroll {
+  scrollbar-color: #ff7fc0 transparent;
+}
+
+/* Circular corner-to-corner flowing edge colors for Auth views */
+.auth-perimeter-mask {
+  -webkit-mask-image: radial-gradient(
+    ellipse 54% 54% at 50% 50%,
+    transparent 18%,
+    rgba(0, 0, 0, 0.42) 56%,
+    #000000 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 54% 54% at 50% 50%,
+    transparent 18%,
+    rgba(0, 0, 0, 0.42) 56%,
+    #000000 100%
+  );
+}
+
+.auth-conic-ribbon {
+  left: 50%;
+  top: 50%;
+  width: 165vmax;
+  height: 165vmax;
+  background: conic-gradient(
+    from 90deg at 50% 50%,
+    rgba(255, 129, 102, 0.24) 0deg,
+    rgba(255, 128, 142, 0.26) 45deg,
+    rgba(255, 127, 176, 0.3) 90deg,
+    rgba(255, 127, 192, 0.34) 135deg,
+    rgba(255, 127, 178, 0.2) 185deg,
+    rgba(255, 128, 134, 0.14) 230deg,
+    rgba(255, 129, 88, 0.22) 275deg,
+    rgba(255, 129, 62, 0.32) 315deg,
+    rgba(255, 129, 102, 0.24) 360deg
+  );
+  animation: auth-perimeter-spin 16s linear infinite;
+  will-change: transform;
+}
+
+.dark .auth-conic-ribbon {
+  background: conic-gradient(
+    from 90deg at 50% 50%,
+    rgba(255, 129, 98, 0.34) 0deg,
+    rgba(255, 128, 142, 0.36) 45deg,
+    rgba(255, 127, 176, 0.4) 90deg,
+    rgba(255, 127, 192, 0.46) 135deg,
+    rgba(255, 127, 175, 0.26) 185deg,
+    rgba(255, 128, 130, 0.18) 230deg,
+    rgba(255, 129, 84, 0.3) 275deg,
+    rgba(255, 129, 62, 0.52) 315deg,
+    rgba(255, 129, 98, 0.34) 360deg
+  );
+}
+
+.auth-orbit-x {
+  animation: auth-orbit-axis-x 16s infinite;
+  will-change: transform;
+}
+
+.auth-orbit-y {
+  animation: auth-orbit-axis-y 16s infinite;
+  will-change: transform;
+}
+
+.auth-orb {
+  left: 50%;
+  top: 50%;
+  width: 86vw;
+  height: 86vh;
+  min-width: 540px;
+  min-height: 540px;
+  transform: translate3d(-50%, -50%, 0);
+}
+
+.auth-orb-orange {
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(255, 129, 62, 0.34) 0%,
+    rgba(255, 129, 62, 0.23) 32%,
+    rgba(255, 129, 62, 0.11) 60%,
+    rgba(255, 129, 62, 0.03) 82%,
+    transparent 100%
+  );
+}
+
+.dark .auth-orb-orange {
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(255, 129, 62, 0.58) 0%,
+    rgba(255, 129, 62, 0.38) 32%,
+    rgba(255, 129, 62, 0.18) 60%,
+    rgba(255, 129, 62, 0.05) 82%,
+    transparent 100%
+  );
+}
+
+.auth-orb-coral {
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(255, 128, 134, 0.24) 0%,
+    rgba(255, 128, 134, 0.16) 32%,
+    rgba(255, 128, 134, 0.08) 60%,
+    rgba(255, 128, 134, 0.02) 82%,
+    transparent 100%
+  );
+}
+
+.dark .auth-orb-coral {
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(255, 128, 134, 0.34) 0%,
+    rgba(255, 128, 134, 0.22) 32%,
+    rgba(255, 128, 134, 0.1) 60%,
+    rgba(255, 128, 134, 0.03) 82%,
+    transparent 100%
+  );
+}
+
+.auth-orb-pink {
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(255, 127, 192, 0.38) 0%,
+    rgba(255, 127, 192, 0.26) 32%,
+    rgba(255, 127, 192, 0.12) 60%,
+    rgba(255, 127, 192, 0.03) 82%,
+    transparent 100%
+  );
+}
+
+.dark .auth-orb-pink {
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(255, 127, 192, 0.52) 0%,
+    rgba(255, 127, 192, 0.34) 32%,
+    rgba(255, 127, 192, 0.16) 60%,
+    rgba(255, 127, 192, 0.04) 82%,
+    transparent 100%
+  );
+}
+
+.auth-orb-rose {
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(255, 129, 110, 0.18) 0%,
+    rgba(255, 129, 110, 0.12) 32%,
+    rgba(255, 129, 110, 0.05) 60%,
+    transparent 100%
+  );
+}
+
+.dark .auth-orb-rose {
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(255, 129, 110, 0.24) 0%,
+    rgba(255, 129, 110, 0.15) 32%,
+    rgba(255, 129, 110, 0.06) 60%,
+    transparent 100%
+  );
+}
+
+.auth-wave-canvas {
+  mix-blend-mode: normal;
+  opacity: 1;
+}
+
+.dark .auth-wave-canvas {
+  mix-blend-mode: normal;
+  opacity: 1;
+}
+
+.auth-center-vignette {
+  background: radial-gradient(
+    ellipse 42% 42% at 50% 50%,
+    #ffffff 0%,
+    rgba(255, 255, 255, 0.72) 55%,
+    transparent 100%
+  );
+}
+
+.dark .auth-center-vignette {
+  background: radial-gradient(
+    ellipse 42% 42% at 50% 50%,
+    #05070a 0%,
+    rgba(5, 7, 10, 0.76) 55%,
+    transparent 100%
+  );
 }
