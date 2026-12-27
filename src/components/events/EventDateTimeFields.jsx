@@ -33,7 +33,7 @@ function WheelColumn({ label, values, value, onChange, isDark }) {
       </span>
       <div
         aria-label={label}
-        className="relative box-border h-[120px] touch-pan-y overflow-y-auto py-10 [scrollbar-width:none]"
+        className="no-scrollbar relative box-border h-[120px] touch-pan-y overflow-y-auto py-10 [scrollbar-width:none]"
         onScroll={(event) => {
           const index = Math.max(
             0,

@@ -10,6 +10,8 @@ import {
 import StampArtwork from "./StampArtwork";
 import StampColorPickerCard from "./StampColorPickerCard";
 import StampIcon from "./StampIcon";
+import { StylishScrollbarTrack } from "../ui/StylishScroll";
+import { useStylishScroll } from "../ui/useStylishScroll";
 
 const MINI_SCALLOP_PATH = buildScallopCirclePath(10, 10, 8.6, 7.0, 16);
 
@@ -43,6 +45,8 @@ function CreateCustomStampDialog({
   const [draft, setDraft] = useState(() =>
     normalizeStampDesign(initialStamp, DEFAULT_STAMP_DESIGN),
   );
+  const controlsScroll = useStylishScroll();
+  const iconsScroll = useStylishScroll();
   const gridRef = useRef(null);
   const iconButtonRefs = useRef([]);
   const shapeButtonRefs = useRef([]);
@@ -202,7 +206,12 @@ function CreateCustomStampDialog({
         </div>
 
         {/* Scrollable controls */}
-        <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1">
+        <div className="relative mt-3 flex min-h-0 flex-1 flex-col">
+        <div
+          ref={controlsScroll.setScrollerRef}
+          onScroll={controlsScroll.updateScrollState}
+          className="no-scrollbar min-h-0 flex-1 overflow-y-auto pr-3"
+        >
           {/* Choose an icon */}
           <div>
             <div className="flex items-baseline justify-between gap-2">
@@ -213,7 +222,12 @@ function CreateCustomStampDialog({
                 {STAMP_ICONS.length} icons
               </span>
             </div>
-            <div className="mt-1.5 h-[160px] overflow-y-auto rounded-xl border border-[#E5E7EB] bg-white p-2 dark:border-[#2D2C3D] dark:bg-[#181722]">
+            <div className="relative mt-1.5 h-[160px] rounded-xl border border-[#E5E7EB] bg-white dark:border-[#2D2C3D] dark:bg-[#181722]">
+              <div
+                ref={iconsScroll.setScrollerRef}
+                onScroll={iconsScroll.updateScrollState}
+                className="no-scrollbar size-full overflow-y-auto p-2 pr-3.5"
+              >
               <div
                 aria-label="Stamp icons"
                 className="grid grid-cols-5 gap-x-1.5 gap-y-1.5 sm:grid-cols-8 lg:grid-cols-11"
@@ -253,6 +267,11 @@ function CreateCustomStampDialog({
                   );
                 })}
               </div>
+              </div>
+              <StylishScrollbarTrack
+                scroll={iconsScroll}
+                className="absolute top-2 right-1.5 bottom-2"
+              />
             </div>
           </div>
 
@@ -424,6 +443,11 @@ function CreateCustomStampDialog({
               />
             </div>
           </div>
+        </div>
+        <StylishScrollbarTrack
+          scroll={controlsScroll}
+          className="absolute top-1 right-0.5 bottom-1"
+        />
         </div>
 
         {/* Footer */}

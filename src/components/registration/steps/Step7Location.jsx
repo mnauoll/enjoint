@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { StylishScrollbarTrack } from "../../ui/StylishScroll";
+import { useStylishScroll } from "../../ui/useStylishScroll";
 import { PrimaryButton, StepHeading } from "../RegistrationUI";
 
 function formatCityLabel(cityName, country) {
@@ -21,16 +23,13 @@ const Step7Location = ({ onNext, initialData }) => {
   const [searchError, setSearchError] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
   const [cityError, setCityError] = useState("");
-  const [scrollState, setScrollState] = useState({
-    top: 0,
-    max: 0,
-    ratio: 1,
-  });
   const searchRequestId = useRef(0);
   const fieldRef = useRef(null);
   const selectedLabelRef = useRef(initialData?.city || "");
-  const scrollerRef = useRef(null);
-  const dragRef = useRef(null);
+  const scroll = useStylishScroll({
+    threshold: 4,
+    watch: `${suggestions.length}-${isSearching}-${searchError}-${isManual}`,
+  });
 
   useEffect(() => {
     if (locationEnabled && !isManual && !coords) {
@@ -145,81 +144,6 @@ const Step7Location = ({ onNext, initialData }) => {
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [isManual]);
-
-  const updateScrollState = () => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-
-    const max = Math.max(scroller.scrollHeight - scroller.clientHeight, 0);
-    setScrollState({
-      top: scroller.scrollTop,
-      max,
-      ratio:
-        scroller.scrollHeight > 0
-          ? scroller.clientHeight / scroller.scrollHeight
-          : 1,
-    });
-  };
-
-  useEffect(() => {
-    updateScrollState();
-    const scroller = scrollerRef.current;
-    if (!scroller) return undefined;
-
-    const observer = new ResizeObserver(updateScrollState);
-    observer.observe(scroller);
-    return () => observer.disconnect();
-  }, [suggestions, isSearching, searchError, isManual]);
-
-  const needsScroll = scrollState.max > 4;
-  const thumbHeight = Math.max(scrollState.ratio * 100, 22);
-  const thumbOffset =
-    scrollState.max > 0
-      ? (scrollState.top / scrollState.max) * (100 - thumbHeight)
-      : 0;
-
-  const handleTrackPointerDown = (event) => {
-    const scroller = scrollerRef.current;
-    if (!scroller || scrollState.max <= 0) return;
-
-    const track = event.currentTarget;
-    const rect = track.getBoundingClientRect();
-    const thumbSize = Math.max(rect.height * scrollState.ratio, 28);
-    const clickY = event.clientY - rect.top;
-    const nextTop = Math.min(
-      Math.max(clickY - thumbSize / 2, 0),
-      rect.height - thumbSize,
-    );
-    scroller.scrollTop = (nextTop / (rect.height - thumbSize)) * scrollState.max;
-    updateScrollState();
-
-    dragRef.current = {
-      startY: event.clientY,
-      startTop: scroller.scrollTop,
-      trackHeight: rect.height,
-      thumbSize,
-    };
-    try {
-      track.setPointerCapture(event.pointerId);
-    } catch {
-      // Synthetic or already-released pointers can skip capture.
-    }
-  };
-
-  const handleTrackPointerMove = (event) => {
-    const drag = dragRef.current;
-    const scroller = scrollerRef.current;
-    if (!drag || !scroller) return;
-
-    const travel = Math.max(drag.trackHeight - drag.thumbSize, 1);
-    const delta = event.clientY - drag.startY;
-    scroller.scrollTop = drag.startTop + (delta / travel) * scrollState.max;
-    updateScrollState();
-  };
-
-  const handleTrackPointerUp = () => {
-    dragRef.current = null;
-  };
 
   const handleToggle = () => {
     setLocationEnabled((prev) => !prev);
@@ -420,9 +344,9 @@ const Step7Location = ({ onNext, initialData }) => {
             {(isSearching || searchError || suggestions.length > 0) && (
               <div className="relative w-full">
                 <ul
-                  ref={scrollerRef}
+                  ref={scroll.setScrollerRef}
                   className="no-scrollbar z-20 max-h-[148px] w-full overflow-y-auto rounded-2xl border border-[#eceaee] bg-white py-1 shadow-[0_10px_24px_rgba(0,0,0,0.08)] dark:border-white/[0.1] dark:bg-dark-surface"
-                  onScroll={updateScrollState}
+                  onScroll={scroll.updateScrollState}
                 >
                   {isSearching && suggestions.length === 0 ? (
                     <li className="px-4 py-2 text-[13px] text-muted dark:text-white/70">
@@ -451,24 +375,10 @@ const Step7Location = ({ onNext, initialData }) => {
                   )}
                 </ul>
 
-                {needsScroll && (
-                  <div
-                    aria-hidden="true"
-                    className="absolute top-2 right-1.5 bottom-2 w-1.5 cursor-pointer rounded-full bg-brand-pink/15 dark:bg-white/10"
-                    onPointerDown={handleTrackPointerDown}
-                    onPointerMove={handleTrackPointerMove}
-                    onPointerUp={handleTrackPointerUp}
-                    onPointerCancel={handleTrackPointerUp}
-                  >
-                    <div
-                      className="absolute inset-x-0 rounded-full bg-[linear-gradient(180deg,#ff7fc0_0%,#ff813e_100%)] shadow-[0_0_10px_rgba(255,127,192,0.45)]"
-                      style={{
-                        height: `${thumbHeight}%`,
-                        top: `${thumbOffset}%`,
-                      }}
-                    />
-                  </div>
-                )}
+                <StylishScrollbarTrack
+                  scroll={scroll}
+                  className="absolute top-2 right-1.5 bottom-2"
+                />
               </div>
             )}
 

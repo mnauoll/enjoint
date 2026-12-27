@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { useAuthShell } from "../../auth/authShellContext";
 import ImageCropDialog from "../../events/ImageCropDialog";
+import { StylishTextarea } from "../../ui/StylishScroll";
 import { PrimaryButton, StepHeading } from "../RegistrationUI";
 
 const Step4PhotoBio = ({ onNext, initialData }) => {
@@ -204,7 +205,9 @@ const Step4PhotoBio = ({ onNext, initialData }) => {
           <div
             className={`box-border h-[88px] w-full rounded-[20px] border bg-white px-[18px] py-3 shadow-[0_6px_16px_rgba(0,0,0,0.05)] transition-colors dark:bg-dark-surface dark:border-white/[0.12] ${errors.bio ? "border-danger" : "border-transparent"}`}
           >
-            <textarea
+            <StylishTextarea
+              wrapperClassName="h-full"
+              trackClassName="top-0 -right-2 bottom-0"
               className="size-full resize-none border-0 bg-transparent text-[14px] leading-5 font-normal text-ink outline-none placeholder:text-[#b4b4b4] dark:text-white dark:placeholder:text-white/40"
               placeholder="Tell us about yourself"
               value={bio}

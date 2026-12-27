@@ -26,6 +26,8 @@ import {
 import { LgbtFriendlyHelpIcon } from './events/EventAudienceBadge';
 import EventTypeSelect from './events/EventTypeSelect';
 import NotificationDrawer from './NotificationDrawer';
+import { StylishScrollbarTrack } from './ui/StylishScroll';
+import { useStylishScroll } from './ui/useStylishScroll';
 
 const navigationTabs = ['Explore Map', 'Chat', 'My Events', 'Friends', 'Settings'];
 
@@ -163,6 +165,9 @@ export default function AppHeader({
   const searchRequestId = useRef(0);
   const filtersPanelRef = useRef(null);
   const menuRef = useRef(null);
+  const cityScroll = useStylishScroll({
+    watch: `${isCitySearchOpen}-${citySuggestions.length}-${isSearchingCities}`,
+  });
   const createdKey = createdEvents.map((event) => event.id).join(',');
 
   useEffect(() => {
@@ -522,44 +527,52 @@ export default function AppHeader({
             <X className="h-4 w-4" />
           </button>
           {onCitySelect && isCitySearchOpen && locationQuery.trim().length >= 2 && (
-            <div
-              role="listbox"
-              aria-label="City suggestions"
-              className="absolute top-[calc(100%+8px)] left-0 z-50 max-h-72 w-full overflow-y-auto rounded-2xl border border-gray-200 bg-white py-1 shadow-xl dark:border-white/10 dark:bg-[#1A212B]"
-            >
-              {isSearchingCities ? (
-                <div className="flex items-center gap-2 px-4 py-3 text-sm text-gray-500 dark:text-white/60">
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
-                  Searching cities...
-                </div>
-              ) : citySearchError ? (
-                <p role="status" className="px-4 py-3 text-sm text-red-600 dark:text-red-300">
-                  {citySearchError}
-                </p>
-              ) : citySuggestions.length ? (
-                citySuggestions.map((city, index) => (
-                  <button
-                    key={`${city.label}-${city.coordinates.join(',')}`}
-                    type="button"
-                    role="option"
-                    aria-selected={index === activeSuggestionIndex}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => selectCity(city)}
-                    className={`flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-sm text-[#262626] dark:text-white ${
-                      index === activeSuggestionIndex
-                        ? 'bg-[#FF7FC0]/20'
-                        : 'hover:bg-[#FF7FC0]/10'
-                    }`}
-                  >
-                    <MapPin className="h-4 w-4 shrink-0 text-[#AD316B] dark:text-[#FF7FC0]" />
-                    <span className="truncate">{city.label}</span>
-                  </button>
-                ))
-              ) : (
-                <p className="px-4 py-3 text-sm text-gray-500 dark:text-white/60">
-                  No cities found
-                </p>
-              )}
+            <div className="absolute top-[calc(100%+8px)] left-0 z-50 w-full overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-white/10 dark:bg-[#1A212B]">
+              <div
+                ref={cityScroll.setScrollerRef}
+                onScroll={cityScroll.updateScrollState}
+                role="listbox"
+                aria-label="City suggestions"
+                className="no-scrollbar max-h-72 w-full overflow-y-auto py-1 pr-2"
+              >
+                {isSearchingCities ? (
+                  <div className="flex items-center gap-2 px-4 py-3 text-sm text-gray-500 dark:text-white/60">
+                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                    Searching cities...
+                  </div>
+                ) : citySearchError ? (
+                  <p role="status" className="px-4 py-3 text-sm text-red-600 dark:text-red-300">
+                    {citySearchError}
+                  </p>
+                ) : citySuggestions.length ? (
+                  citySuggestions.map((city, index) => (
+                    <button
+                      key={`${city.label}-${city.coordinates.join(',')}`}
+                      type="button"
+                      role="option"
+                      aria-selected={index === activeSuggestionIndex}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => selectCity(city)}
+                      className={`flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-sm text-[#262626] dark:text-white ${
+                        index === activeSuggestionIndex
+                          ? 'bg-[#FF7FC0]/20'
+                          : 'hover:bg-[#FF7FC0]/10'
+                      }`}
+                    >
+                      <MapPin className="h-4 w-4 shrink-0 text-[#AD316B] dark:text-[#FF7FC0]" />
+                      <span className="truncate">{city.label}</span>
+                    </button>
+                  ))
+                ) : (
+                  <p className="px-4 py-3 text-sm text-gray-500 dark:text-white/60">
+                    No cities found
+                  </p>
+                )}
+              </div>
+              <StylishScrollbarTrack
+                scroll={cityScroll}
+                className="absolute top-2 right-1.5 bottom-2"
+              />
             </div>
           )}
         </div>

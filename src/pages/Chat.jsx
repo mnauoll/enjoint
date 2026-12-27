@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import AppHeader from '../components/AppHeader';
+import { StylishScrollbarTrack } from '../components/ui/StylishScroll';
+import { useStylishScroll } from '../components/ui/useStylishScroll';
 import { ImagePlus, Send, X } from 'lucide-react';
 
 const initialConversations = [
@@ -123,6 +125,12 @@ export default function Chat({
   const [eventOpen, setEventOpen] = useState(false);
   const messageListRef = useRef(null);
   const fileInputRef = useRef(null);
+  const conversationsScroll = useStylishScroll({
+    watch: `${kind}-${search}-${conversations.length}`,
+  });
+  const messagesScroll = useStylishScroll({
+    watch: `${selectedId}-${conversations.length}`,
+  });
 
   useEffect(() => {
     try {
@@ -266,37 +274,47 @@ export default function Chat({
               </button>
             )}
           </div>
-          <div className="grid content-start gap-[7px] overflow-auto">
-            {visibleConversations.map((conversation) => (
-              <button
-                key={conversation.id}
-                type="button"
-                onClick={() => setSelectedId(conversation.id)}
-                className={`flex min-w-0 cursor-pointer items-center gap-[9px] rounded-[13px] p-[9px] text-left transition-colors max-[520px]:flex-col max-[520px]:items-start max-[520px]:gap-[5px] max-[520px]:px-[6px] max-[520px]:py-2 ${
-                  selected?.id === conversation.id
-                    ? 'bg-[#F9E8F0] dark:bg-[#382334]'
-                    : 'hover:bg-gray-100 dark:hover:bg-[#1A2029]'
-                }`}
-              >
-                <span className="grid h-[27px] w-[27px] shrink-0 place-items-center rounded-full bg-[#F3E4EC] text-[9px] text-[#AD316B] dark:bg-[#382334] dark:text-white">
-                  {conversation.initials}
-                </span>
-                <span className="grid min-w-0 gap-[3px] max-[520px]:w-full">
-                  <span className="overflow-hidden text-ellipsis text-[10px] font-medium whitespace-nowrap max-[520px]:text-[9px]">
-                    {conversation.title}
+          <div className="relative min-h-0 overflow-hidden">
+            <div
+              ref={conversationsScroll.setScrollerRef}
+              onScroll={conversationsScroll.updateScrollState}
+              className="no-scrollbar grid max-h-full content-start gap-[7px] overflow-y-auto pr-2"
+            >
+              {visibleConversations.map((conversation) => (
+                <button
+                  key={conversation.id}
+                  type="button"
+                  onClick={() => setSelectedId(conversation.id)}
+                  className={`flex min-w-0 cursor-pointer items-center gap-[9px] rounded-[13px] p-[9px] text-left transition-colors max-[520px]:flex-col max-[520px]:items-start max-[520px]:gap-[5px] max-[520px]:px-[6px] max-[520px]:py-2 ${
+                    selected?.id === conversation.id
+                      ? 'bg-[#F9E8F0] dark:bg-[#382334]'
+                      : 'hover:bg-gray-100 dark:hover:bg-[#1A2029]'
+                  }`}
+                >
+                  <span className="grid h-[27px] w-[27px] shrink-0 place-items-center rounded-full bg-[#F3E4EC] text-[9px] text-[#AD316B] dark:bg-[#382334] dark:text-white">
+                    {conversation.initials}
                   </span>
-                  <span className="overflow-hidden text-ellipsis text-[9px] whitespace-nowrap text-gray-500 dark:text-[#AFB5C0] max-[520px]:text-[8px]">
-                    {conversation.preview}
+                  <span className="grid min-w-0 gap-[3px] max-[520px]:w-full">
+                    <span className="overflow-hidden text-ellipsis text-[10px] font-medium whitespace-nowrap max-[520px]:text-[9px]">
+                      {conversation.title}
+                    </span>
+                    <span className="overflow-hidden text-ellipsis text-[9px] whitespace-nowrap text-gray-500 dark:text-[#AFB5C0] max-[520px]:text-[8px]">
+                      {conversation.preview}
+                    </span>
+                    <span className="overflow-hidden text-ellipsis text-[8px] whitespace-nowrap text-gray-400 dark:text-[#8F97A3]">
+                      {conversation.previewTime}
+                    </span>
                   </span>
-                  <span className="overflow-hidden text-ellipsis text-[8px] whitespace-nowrap text-gray-400 dark:text-[#8F97A3]">
-                    {conversation.previewTime}
-                  </span>
-                </span>
-              </button>
-            ))}
-            {visibleConversations.length === 0 && (
-              <p className="px-1 py-2 text-[11px] text-gray-500 dark:text-[#9BA3B0]">No conversations found.</p>
-            )}
+                </button>
+              ))}
+              {visibleConversations.length === 0 && (
+                <p className="px-1 py-2 text-[11px] text-gray-500 dark:text-[#9BA3B0]">No conversations found.</p>
+              )}
+            </div>
+            <StylishScrollbarTrack
+              scroll={conversationsScroll}
+              className="absolute top-1 right-0 bottom-1"
+            />
           </div>
           <p className="mt-[13px] text-[9px] leading-relaxed text-gray-500 dark:text-[#9BA3B0] max-[520px]:text-[8px]">
             {kind === 'group' ? 'Event chats are available when you join an event.' : 'Your private conversations appear here.'}
@@ -327,35 +345,49 @@ export default function Chat({
                   ✓ {selected.notice}
                 </div>
               )}
-              <div ref={messageListRef} aria-live="polite" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-[18px] [scrollbar-color:#9ca3af_transparent] [scrollbar-width:thin] dark:[scrollbar-color:#39414d_transparent] max-[760px]:px-[10px] max-[760px]:py-[14px]">
-                <p className="mb-px text-[9px] text-gray-500 dark:text-[#AAB1BC]">
-                  {selected.kind === 'group' ? 'Monday, October 19, 2026' : 'Today'}
-                </p>
-                {selected.messages.map((message) => (
-                  <article
-                    key={message.id}
-                    className={`w-[min(390px,72%)] rounded-[16px_16px_16px_3px] border p-[10px_11px_9px] max-[1200px]:w-[min(390px,72%)] max-[520px]:w-[92%] max-[520px]:p-[9px] ${
-                      message.own
-                        ? 'self-end rounded-[16px_16px_3px_16px] border-[#E8C8D9] bg-[#F9E8F0] dark:border-[#4A2A42] dark:bg-[#382334]'
-                        : 'border-gray-200 bg-white dark:border-[#28303B] dark:bg-[#11161D]'
-                    }`}
-                  >
-                    <span className="mb-1.5 block text-[9px] font-medium text-[#AD316B] dark:text-[#FF78B9]">{message.author}</span>
-                    <p className="m-0 text-[10px] leading-[1.5] text-[#262626] [overflow-wrap:anywhere] dark:text-[#F5F5F7] max-[520px]:text-[9px]">{message.text}</p>
-                    {message.fileName && (
-                      <div className="mt-[9px] flex items-center gap-2 rounded-[9px] border border-gray-200 p-2 text-[#AD316B] dark:border-white/10 dark:text-[#FF9ACB]">
-                        <ImagePlus size={17} aria-hidden="true" />
-                        <span className="grid min-w-0 gap-[3px]">
-                          <strong className="overflow-hidden text-ellipsis text-[9px] whitespace-nowrap text-[#262626] dark:text-[#F5F5F7]">{message.fileName}</strong>
-                          <small className="text-[8px] text-gray-500 dark:text-[#B7ADBA]">{message.fileType} · {message.fileSize}</small>
-                        </span>
-                      </div>
-                    )}
-                    <span className="mt-1.5 block text-[8px] text-gray-500 dark:text-[#9DA5B1]">
-                      {message.time}{message.own && message.status ? ` · ${message.status}` : ''}
-                    </span>
-                  </article>
-                ))}
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                <div
+                  ref={(element) => {
+                    messageListRef.current = element;
+                    messagesScroll.setScrollerRef(element);
+                  }}
+                  onScroll={messagesScroll.updateScrollState}
+                  aria-live="polite"
+                  className="no-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-[18px] pr-6 max-[760px]:px-[10px] max-[760px]:py-[14px] max-[760px]:pr-4"
+                >
+                  <p className="mb-px text-[9px] text-gray-500 dark:text-[#AAB1BC]">
+                    {selected.kind === 'group' ? 'Monday, October 19, 2026' : 'Today'}
+                  </p>
+                  {selected.messages.map((message) => (
+                    <article
+                      key={message.id}
+                      className={`w-[min(390px,72%)] rounded-[16px_16px_16px_3px] border p-[10px_11px_9px] max-[1200px]:w-[min(390px,72%)] max-[520px]:w-[92%] max-[520px]:p-[9px] ${
+                        message.own
+                          ? 'self-end rounded-[16px_16px_3px_16px] border-[#E8C8D9] bg-[#F9E8F0] dark:border-[#4A2A42] dark:bg-[#382334]'
+                          : 'border-gray-200 bg-white dark:border-[#28303B] dark:bg-[#11161D]'
+                      }`}
+                    >
+                      <span className="mb-1.5 block text-[9px] font-medium text-[#AD316B] dark:text-[#FF78B9]">{message.author}</span>
+                      <p className="m-0 text-[10px] leading-[1.5] text-[#262626] [overflow-wrap:anywhere] dark:text-[#F5F5F7] max-[520px]:text-[9px]">{message.text}</p>
+                      {message.fileName && (
+                        <div className="mt-[9px] flex items-center gap-2 rounded-[9px] border border-gray-200 p-2 text-[#AD316B] dark:border-white/10 dark:text-[#FF9ACB]">
+                          <ImagePlus size={17} aria-hidden="true" />
+                          <span className="grid min-w-0 gap-[3px]">
+                            <strong className="overflow-hidden text-ellipsis text-[9px] whitespace-nowrap text-[#262626] dark:text-[#F5F5F7]">{message.fileName}</strong>
+                            <small className="text-[8px] text-gray-500 dark:text-[#B7ADBA]">{message.fileType} · {message.fileSize}</small>
+                          </span>
+                        </div>
+                      )}
+                      <span className="mt-1.5 block text-[8px] text-gray-500 dark:text-[#9DA5B1]">
+                        {message.time}{message.own && message.status ? ` · ${message.status}` : ''}
+                      </span>
+                    </article>
+                  ))}
+                </div>
+                <StylishScrollbarTrack
+                  scroll={messagesScroll}
+                  className="absolute top-3 right-1.5 bottom-3"
+                />
               </div>
               <form onSubmit={sendMessage} className="flex shrink-0 items-center gap-[10px] px-[18px] pt-3 pb-4 max-[760px]:gap-[7px] max-[760px]:px-[10px]">
                 <div className="flex h-9 min-w-0 flex-1 items-center rounded-[22px] border border-gray-200 bg-white px-[11px] transition-colors dark:border-[#29313B] dark:bg-[#11161D]">

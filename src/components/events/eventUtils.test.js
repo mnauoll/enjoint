@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  EVENT_COMMENTS_MAX_LENGTH,
+  EVENT_DESCRIPTION_MAX_LENGTH,
+  getEventTextLengthError,
   isEventVisibleToGender,
   isFemaleGender,
   matchesEventFilters,
 } from "./eventUtils.js";
+import { formatApiErrorDetail } from "../../api.js";
 
 describe("isFemaleGender", () => {
   it("recognizes Woman and female values case-insensitively", () => {
@@ -67,6 +71,62 @@ describe("matchesEventFilters (womenOnly)", () => {
     assert.equal(
       matchesEventFilters(openEvent, { womenOnly: true }, { userGender: undefined }),
       true,
+    );
+  });
+});
+
+describe("getEventTextLengthError", () => {
+  it("allows descriptions up to 5000 characters and comments up to 2000 characters", () => {
+    assert.equal(EVENT_DESCRIPTION_MAX_LENGTH, 5000);
+    assert.equal(EVENT_COMMENTS_MAX_LENGTH, 2000);
+    assert.equal(
+      getEventTextLengthError({
+        description: "a".repeat(5000),
+        comments: "b".repeat(2000),
+      }),
+      "",
+    );
+  });
+
+  it("returns field-specific errors when description or comments exceed limits", () => {
+    assert.equal(
+      getEventTextLengthError({ description: "a".repeat(5001) }),
+      "Description should have at most 5000 characters.",
+    );
+    assert.equal(
+      getEventTextLengthError({ comments: "b".repeat(2001) }),
+      "Comments should have at most 2000 characters.",
+    );
+  });
+});
+
+describe("formatApiErrorDetail", () => {
+  it("replaces generic String validation messages with humanized field names", () => {
+    assert.equal(
+      formatApiErrorDetail(
+        [
+          {
+            loc: ["body", "description"],
+            msg: "String should have at most 5000 characters",
+          },
+          {
+            loc: ["body", "comments"],
+            msg: "String should have at most 2000 characters",
+          },
+        ],
+        422,
+      ),
+      "Description should have at most 5000 characters; Comments should have at most 2000 characters",
+    );
+  });
+
+  it("prefixes non-String validation errors with humanized field names", () => {
+    assert.equal(
+      formatApiErrorDetail(
+        [{ loc: ["body", "people"], msg: "Input should be greater than 0" }],
+        422,
+      ),
+      "People: Input should be greater than 0",
     );
   });
 });

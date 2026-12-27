@@ -241,7 +241,19 @@ export function getEventSchedule(event) {
   return [event.date, event.time].filter(Boolean).join(" · ") || "Date to be announced";
 }
 
+export const EVENT_DESCRIPTION_MAX_LENGTH = 5000;
+export const EVENT_COMMENTS_MAX_LENGTH = 2000;
 export const EVENT_COMMENTS_PREVIEW_LIMIT = 120;
+
+export function getEventTextLengthError({ description = "", comments = "" } = {}) {
+  if (String(description ?? "").length > EVENT_DESCRIPTION_MAX_LENGTH) {
+    return `Description should have at most ${EVENT_DESCRIPTION_MAX_LENGTH} characters.`;
+  }
+  if (String(comments ?? "").length > EVENT_COMMENTS_MAX_LENGTH) {
+    return `Comments should have at most ${EVENT_COMMENTS_MAX_LENGTH} characters.`;
+  }
+  return "";
+}
 
 export function truncateEventText(text, maxChars = EVENT_COMMENTS_PREVIEW_LIMIT) {
   const normalized = String(text ?? "").trim();

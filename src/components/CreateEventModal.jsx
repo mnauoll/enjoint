@@ -14,11 +14,14 @@ import {
 import { EVENT_TYPES } from '../data/eventTypes';
 import { LgbtFriendlyHelpIcon } from './events/EventAudienceBadge';
 import {
+  EVENT_COMMENTS_MAX_LENGTH,
+  EVENT_DESCRIPTION_MAX_LENGTH,
   getEventAudienceLabel,
   getEventCategoryLabel,
   getNextExclusiveAudience,
 } from './events/eventUtils';
 import ImageCropDialog from './events/ImageCropDialog';
+import { StylishTextarea } from './ui/StylishScroll';
 
 const STEPS = ['Basics', 'Date & time', 'Location', 'People', 'Review'];
 const ALLOWED_EVENT_PHOTO_TYPES = new Set([
@@ -593,7 +596,12 @@ export default function CreateEventModal({
   };
 
   const validateStep = () => {
-    if (step === 1 && !formData.title.trim()) return 'Enter an event name to continue.';
+    if (step === 1) {
+      if (!formData.title.trim()) return 'Enter an event name to continue.';
+      if (formData.description.length > EVENT_DESCRIPTION_MAX_LENGTH) {
+        return `Description should have at most ${EVENT_DESCRIPTION_MAX_LENGTH} characters.`;
+      }
+    }
     const eventDate = parseEventDate(formData.date);
     if (step === 2 && (!eventDate || !formData.time)) {
       return 'Select both a date and time to continue.';
@@ -620,6 +628,14 @@ export default function CreateEventModal({
         return 'Enter a whole number of at least 1 for the participant limit.';
       }
       if (!formData.type) return 'Choose an event category to continue.';
+    }
+    if (step === 5) {
+      if (formData.description.length > EVENT_DESCRIPTION_MAX_LENGTH) {
+        return `Description should have at most ${EVENT_DESCRIPTION_MAX_LENGTH} characters.`;
+      }
+      if (formData.comments.length > EVENT_COMMENTS_MAX_LENGTH) {
+        return `Comments should have at most ${EVENT_COMMENTS_MAX_LENGTH} characters.`;
+      }
     }
     return '';
   };
@@ -775,6 +791,21 @@ export default function CreateEventModal({
   const monthName = new Intl.DateTimeFormat('en', { month: 'long' }).format(calendarMonth);
   const timeHours = Array.from({ length: 12 }, (_, index) => String(index + 1));
   const timeMinutes = Array.from({ length: 60 }, (_, index) => String(index).padStart(2, '0'));
+  const descriptionLength = formData.description.length;
+  const isDescriptionOverLimit = descriptionLength > EVENT_DESCRIPTION_MAX_LENGTH;
+  const isDescriptionNearLimit =
+    !isDescriptionOverLimit && descriptionLength >= EVENT_DESCRIPTION_MAX_LENGTH * 0.9;
+  const commentsLength = formData.comments.length;
+  const isCommentsOverLimit = commentsLength > EVENT_COMMENTS_MAX_LENGTH;
+  const isCommentsNearLimit =
+    !isCommentsOverLimit && commentsLength >= EVENT_COMMENTS_MAX_LENGTH * 0.9;
+  const activeStepLengthError =
+    step === 1 && isDescriptionOverLimit
+      ? `Description should have at most ${EVENT_DESCRIPTION_MAX_LENGTH} characters.`
+      : step === 5 && isCommentsOverLimit
+        ? `Comments should have at most ${EVENT_COMMENTS_MAX_LENGTH} characters.`
+        : '';
+  const displayedError = validationError || activeStepLengthError;
 
   return createPortal(
     <div className="fixed inset-0 flex items-center justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-[3px]" style={overlayStyle}>
@@ -947,15 +978,58 @@ export default function CreateEventModal({
                   value={formData.title}
                 />
                 <div>
-                  <label
-                    className={LABEL_CLASS}
-                    htmlFor="event-description"
-                    style={{ display: 'block', margin: '0 0 3px', color: isDark ? '#a6abb4' : '#686b73', fontSize: 'clamp(10px, .58vw, 11px)', lineHeight: 1.35 }}
+                  <div
+                    className="mb-[3px] flex items-center justify-between gap-2"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      margin: '0 0 3px',
+                    }}
                   >
-                    Description · Optional
-                  </label>
-                  <textarea
-                    className="min-h-20 w-full resize-y rounded-xl border border-transparent bg-[#f1f3f5] px-4 py-2.5 text-xs text-[#262626] outline-none transition placeholder:text-[#858991] focus:border-[#ff7fc0] focus:ring-2 focus:ring-[#ff7fc0]/20 dark:bg-[#202630] dark:text-white dark:placeholder:text-white/45"
+                    <label
+                      className={LABEL_CLASS}
+                      htmlFor="event-description"
+                      style={{
+                        display: 'block',
+                        margin: 0,
+                        color: isDark ? '#a6abb4' : '#686b73',
+                        fontSize: 'clamp(10px, .58vw, 11px)',
+                        lineHeight: 1.35,
+                      }}
+                    >
+                      Description · Optional
+                    </label>
+                    <span
+                      className="tabular-nums"
+                      id="event-description-count"
+                      style={{
+                        color: isDescriptionOverLimit
+                          ? isDark
+                            ? '#fca5a5'
+                            : '#dc2626'
+                          : isDescriptionNearLimit
+                            ? isDark
+                              ? '#fbbf24'
+                              : '#d97706'
+                            : isDark
+                              ? 'rgba(255,255,255,.45)'
+                              : '#858991',
+                        fontSize: 'clamp(10px, .55vw, 10.5px)',
+                        fontWeight: isDescriptionOverLimit ? 600 : 400,
+                        lineHeight: 1.35,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {descriptionLength} / {EVENT_DESCRIPTION_MAX_LENGTH}
+                    </span>
+                  </div>
+                  <StylishTextarea
+                    aria-describedby="event-description-count"
+                    aria-invalid={isDescriptionOverLimit}
+                    autoGrow
+                    className="min-h-20 w-full resize-none rounded-xl border border-transparent bg-[#f1f3f5] px-4 py-2.5 text-xs text-[#262626] outline-none transition placeholder:text-[#858991] focus:border-[#ff7fc0] focus:ring-2 focus:ring-[#ff7fc0]/20 dark:bg-[#202630] dark:text-white dark:placeholder:text-white/45"
                     id="event-description"
                     onChange={(event) => handleChange('description', event.target.value)}
                     onFocus={() => setFocusedField('description')}
@@ -966,14 +1040,23 @@ export default function CreateEventModal({
                       display: 'block',
                       width: '100%',
                       minHeight: 'clamp(64px, 4.24vw, 80px)',
+                      maxHeight: 'clamp(160px, calc(100dvh - 400px), 480px)',
                       padding: 'clamp(8px, .53vw, 10px) clamp(12px, .85vw, 16px)',
-                      border: `1px solid ${isDark ? '#ffffff12' : '#e8e9ec'}`,
+                      border: `1px solid ${
+                        isDescriptionOverLimit
+                          ? isDark
+                            ? '#f87171'
+                            : '#ef4444'
+                          : isDark
+                            ? '#ffffff12'
+                            : '#e8e9ec'
+                      }`,
                       borderRadius: 12,
                       backgroundColor: isDark ? '#202630' : '#f1f3f5',
                       color: isDark ? '#ffffff' : '#262626',
                       fontSize: 'clamp(11px, .64vw, 12px)',
                       lineHeight: 1.45,
-                      resize: 'vertical',
+                      resize: 'none',
                     }}
                     value={formData.description}
                   />
@@ -1317,15 +1400,58 @@ export default function CreateEventModal({
 
             {step === 5 && (
               <div>
-                <label
-                  className={LABEL_CLASS}
-                  htmlFor="event-comments"
-                  style={{ display: 'block', margin: '0 0 3px', color: isDark ? '#a6abb4' : '#686b73', fontSize: 'clamp(10px, .58vw, 11px)', lineHeight: 1.35 }}
+                <div
+                  className="mb-[3px] flex items-center justify-between gap-2"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    margin: '0 0 3px',
+                  }}
                 >
-                  Any Comments · Optional
-                </label>
-                <textarea
-                  className="min-h-24 w-full resize-y rounded-xl border border-transparent bg-[#f1f3f5] px-4 py-3 text-xs leading-5 text-[#262626] outline-none transition placeholder:text-[#858991] focus:border-[#ff7fc0] focus:ring-2 focus:ring-[#ff7fc0]/20 dark:bg-[#202630] dark:text-white dark:placeholder:text-white/45"
+                  <label
+                    className={LABEL_CLASS}
+                    htmlFor="event-comments"
+                    style={{
+                      display: 'block',
+                      margin: 0,
+                      color: isDark ? '#a6abb4' : '#686b73',
+                      fontSize: 'clamp(10px, .58vw, 11px)',
+                      lineHeight: 1.35,
+                    }}
+                  >
+                    Any Comments · Optional
+                  </label>
+                  <span
+                    className="tabular-nums"
+                    id="event-comments-count"
+                    style={{
+                      color: isCommentsOverLimit
+                        ? isDark
+                          ? '#fca5a5'
+                          : '#dc2626'
+                        : isCommentsNearLimit
+                          ? isDark
+                            ? '#fbbf24'
+                            : '#d97706'
+                          : isDark
+                            ? 'rgba(255,255,255,.45)'
+                            : '#858991',
+                      fontSize: 'clamp(10px, .55vw, 10.5px)',
+                      fontWeight: isCommentsOverLimit ? 600 : 400,
+                      lineHeight: 1.35,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {commentsLength} / {EVENT_COMMENTS_MAX_LENGTH}
+                  </span>
+                </div>
+                <StylishTextarea
+                  aria-describedby="event-comments-count"
+                  aria-invalid={isCommentsOverLimit}
+                  autoGrow
+                  className="min-h-24 w-full resize-none rounded-xl border border-transparent bg-[#f1f3f5] px-4 py-3 text-xs leading-5 text-[#262626] outline-none transition placeholder:text-[#858991] focus:border-[#ff7fc0] focus:ring-2 focus:ring-[#ff7fc0]/20 dark:bg-[#202630] dark:text-white dark:placeholder:text-white/45"
                   id="event-comments"
                   onChange={(event) => handleChange('comments', event.target.value)}
                   onFocus={() => setFocusedField('comments')}
@@ -1336,14 +1462,23 @@ export default function CreateEventModal({
                     display: 'block',
                     width: '100%',
                     minHeight: 'clamp(64px, 5.1vw, 96px)',
+                    maxHeight: 'clamp(180px, calc(100dvh - 280px), 540px)',
                     padding: 'clamp(8px, .64vw, 12px) clamp(12px, .85vw, 16px)',
-                    border: `1px solid ${isDark ? '#ffffff12' : '#e8e9ec'}`,
+                    border: `1px solid ${
+                      isCommentsOverLimit
+                        ? isDark
+                          ? '#f87171'
+                          : '#ef4444'
+                        : isDark
+                          ? '#ffffff12'
+                          : '#e8e9ec'
+                    }`,
                     borderRadius: 12,
                     backgroundColor: isDark ? '#202630' : '#f1f3f5',
                     color: isDark ? '#ffffff' : '#262626',
                     fontSize: 'clamp(11px, .64vw, 12px)',
                     lineHeight: 1.6,
-                    resize: 'vertical',
+                    resize: 'none',
                   }}
                   value={formData.comments}
                 />
@@ -1351,9 +1486,9 @@ export default function CreateEventModal({
             )}
           </div>
 
-          {validationError && (
+          {displayedError && (
             <p aria-live="polite" className="mt-3 text-xs text-red-600 dark:text-red-300">
-              {validationError}
+              {displayedError}
             </p>
           )}
           <div

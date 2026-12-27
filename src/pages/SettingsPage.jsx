@@ -18,6 +18,7 @@ import BannerChooserModal from "../components/settings/BannerChooserModal";
 import CanvasColorPickerModal from "../components/settings/CanvasColorPickerModal";
 import ProfileAppearanceCard from "../components/settings/ProfileAppearanceCard";
 import ProfilePreviewCard from "../components/settings/ProfilePreviewCard";
+import { StylishTextarea } from "../components/ui/StylishScroll";
 import { apiRequest } from "../api";
 import {
   INTERESTS,
@@ -29,9 +30,7 @@ import {
   getProfileUserKey,
   hasAppearanceChanges,
   hasBackendProfileChanges,
-  saveFacebookProfile,
   saveProfileCustomization,
-  withFacebookProfile,
 } from "../data/profileStore";
 import { addNotification } from "../notifications";
 
@@ -46,8 +45,6 @@ function getProfileFromUser(user) {
       : [],
     instagram: user?.instagramHandle || "",
     instagramConnected: Boolean(user?.instagramConnected),
-    facebook: user?.facebookHandle || "",
-    facebookConnected: Boolean(user?.facebookConnected),
     photo: user?.photo || "",
   };
 }
@@ -77,9 +74,8 @@ function SettingsDialog({ title, children, isDark, onClose, labelledBy }) {
       role="dialog"
     >
       <section
-        className={`w-full max-w-md rounded-2xl border p-5 shadow-2xl ${
-          isDark ? "border-[#29313b] bg-[#11161d] text-white" : "border-gray-200 bg-white text-[#262626]"
-        }`}
+        className={`w-full max-w-md rounded-2xl border p-5 shadow-2xl ${isDark ? "border-[#29313b] bg-[#11161d] text-white" : "border-gray-200 bg-white text-[#262626]"
+          }`}
       >
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold" id={labelledBy}>{title}</h2>
@@ -104,11 +100,10 @@ function getAppearanceFromUser(user) {
 function SettingsPanel({ title, children, isDark, className = "" }) {
   return (
     <section
-      className={`rounded-3xl border p-5 sm:p-6 ${
-        isDark
+      className={`rounded-3xl border p-5 sm:p-6 ${isDark
           ? "border-[#242333] bg-[#111118]"
           : "border-[#ECEEF2] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.03)]"
-      } ${className}`}
+        } ${className}`}
     >
       <h2 className="font-rubik text-[18px] font-bold sm:text-[20px]">{title}</h2>
       {children}
@@ -121,9 +116,8 @@ function TextField({ label, value, onChange, isDark, type = "text", hint, ...inp
     <label className="grid min-w-0 gap-1.5 text-[10px] font-medium">
       {label}
       <input
-        className={`h-10 w-full rounded-full border px-3 text-xs outline-none transition focus:border-[#ff7fc0] ${
-          isDark ? "border-[#303843] bg-[#1b222c] text-white" : "border-gray-200 bg-gray-100 text-[#262626]"
-        }`}
+        className={`h-10 w-full rounded-full border px-3 text-xs outline-none transition focus:border-[#ff7fc0] ${isDark ? "border-[#303843] bg-[#1b222c] text-white" : "border-gray-200 bg-gray-100 text-[#262626]"
+          }`}
         onChange={(event) => onChange(event.target.value)}
         type={type}
         value={value}
@@ -177,9 +171,7 @@ export default function SettingsPage({
   user,
 }) {
   const [activeSection, setActiveSection] = useState("profile");
-  const [savedProfile, setSavedProfile] = useState(() =>
-    getProfileFromUser(withFacebookProfile(user)),
-  );
+  const [savedProfile, setSavedProfile] = useState(() => getProfileFromUser(user));
   const [profile, setProfile] = useState(savedProfile);
   const [savedPreferences, setSavedPreferences] = useState(() =>
     getPreferencesFromUser(user, isDark ? "dark" : "light"),
@@ -223,16 +215,13 @@ export default function SettingsPage({
   const [isSavingAccountAction, setIsSavingAccountAction] = useState(false);
   const [instagramDraft, setInstagramDraft] = useState(profile.instagram);
   const [editingInstagram, setEditingInstagram] = useState(false);
-  const [facebookDraft, setFacebookDraft] = useState(profile.facebook);
-  const [editingFacebook, setEditingFacebook] = useState(false);
 
   const friendId = user?.friendId || "";
   const isProfile = activeSection === "profile";
   const isAccount = activeSection === "account";
   const mutedText = isDark ? "text-[#aeb5c0]" : "text-gray-500";
-  const inputClass = `h-10 w-full rounded-full border px-3 text-xs outline-none focus:border-[#ff7fc0] ${
-    isDark ? "border-[#303843] bg-[#1b222c] text-white" : "border-gray-200 bg-gray-100 text-[#262626]"
-  }`;
+  const inputClass = `h-10 w-full rounded-full border px-3 text-xs outline-none focus:border-[#ff7fc0] ${isDark ? "border-[#303843] bg-[#1b222c] text-white" : "border-gray-200 bg-gray-100 text-[#262626]"
+    }`;
 
   const updateProfile = (field, value) => {
     setProfile((current) => ({ ...current, [field]: value }));
@@ -362,23 +351,13 @@ export default function SettingsPage({
           instagramConnected: Boolean(
             profile.instagramConnected && profile.instagram.trim(),
           ),
-          facebookHandle: profile.facebook.trim(),
-          facebookConnected: Boolean(
-            profile.facebookConnected && profile.facebook.trim(),
-          ),
         }),
       });
-      const mergedUser = withFacebookProfile({
-        ...updatedUser,
-        facebookHandle: profile.facebook.trim(),
-        facebookConnected: Boolean(profile.facebook.trim()),
-      });
-      saveFacebookProfile(mergedUser, mergedUser);
-      const profileToSave = getProfileFromUser(mergedUser);
+      const profileToSave = getProfileFromUser(updatedUser);
       setSavedProfile(profileToSave);
       setProfile(profileToSave);
       setProfilePhoto(profileToSave.photo);
-      onUserUpdated?.(mergedUser);
+      onUserUpdated?.(updatedUser);
       onProfileSaved?.(profileToSave);
 
       const saveResult = saveProfileCustomization(updatedUser, {
@@ -588,9 +567,9 @@ export default function SettingsPage({
 
   const hasPreciseLocation = Boolean(
     preferences.locationEnabled &&
-      !preferences.isManualLocation &&
-      preferences.coords?.lat != null &&
-      preferences.coords?.lng != null,
+    !preferences.isManualLocation &&
+    preferences.coords?.lat != null &&
+    preferences.coords?.lng != null,
   );
 
   const persistLocation = async (nextLocation) => {
@@ -734,11 +713,10 @@ export default function SettingsPage({
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
               aria-selected={activeSection === id}
-              className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[10px] font-medium transition ${
-                activeSection === id
+              className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[10px] font-medium transition ${activeSection === id
                   ? "border-[#e65a9c] bg-[#fce8f2] text-[#ad316b] dark:bg-[#2e2030] dark:text-[#ff87c2]"
                   : "border-gray-300 hover:border-[#e65a9c] dark:border-[#343c47]"
-              }`}
+                }`}
               key={id}
               onClick={() => {
                 setActiveSection(id);
@@ -816,11 +794,10 @@ export default function SettingsPage({
                     {["Woman", "Man", "Other"].map((gender) => (
                       <button
                         aria-pressed={profile.gender === gender}
-                        className={`flex h-8 items-center gap-1 rounded-full border px-3 text-[10px] transition ${
-                          profile.gender === gender
+                        className={`flex h-8 items-center gap-1 rounded-full border px-3 text-[10px] transition ${profile.gender === gender
                             ? "border-[#e65a9c] bg-[#fce8f2] text-[#ad316b] dark:bg-[#2e2030] dark:text-[#ff87c2]"
                             : "border-current/15 hover:border-[#ff7fc0]"
-                        }`}
+                          }`}
                         key={gender}
                         onClick={() => updateProfile("gender", gender)}
                         type="button"
@@ -833,8 +810,8 @@ export default function SettingsPage({
                 </div>
                 <label className="mt-4 grid gap-1.5 text-[10px] font-medium">
                   Bio / description
-                  <textarea
-                    className={`min-h-[76px] resize-y rounded-xl border p-3 text-xs outline-none focus:border-[#ff7fc0] ${
+                  <StylishTextarea
+                    className={`block min-h-[76px] w-full resize-y rounded-xl border p-3 text-xs outline-none focus:border-[#ff7fc0] ${
                       isDark ? "border-[#303843] bg-[#1b222c] text-white" : "border-gray-200 bg-gray-100 text-[#262626]"
                     }`}
                     onChange={(event) => updateProfile("description", event.target.value)}
@@ -851,13 +828,12 @@ export default function SettingsPage({
                     return (
                       <button
                         aria-pressed={selected}
-                        className={`flex h-10 cursor-pointer items-center gap-2.5 rounded-xl border px-3 text-left text-xs transition sm:h-11 ${
-                          selected
+                        className={`flex h-10 cursor-pointer items-center gap-2.5 rounded-xl border px-3 text-left text-xs transition sm:h-11 ${selected
                             ? "border-[#ff7fc0] bg-[#ff7fc0] font-semibold text-[#24141d] shadow-[0_2px_10px_rgba(255,127,192,0.28)]"
                             : isDark
                               ? "border-[#29313b] bg-[#1b222c] text-white hover:border-[#ff7fc0] hover:bg-[#222a36]"
                               : "border-[#e6e7ec] bg-[#f8f8fa] text-[#262626] hover:border-[#ff7fc0] hover:bg-[#fff6fb]"
-                        }`}
+                          }`}
                         key={id}
                         onClick={() => updateProfile(
                           "interests",
@@ -868,13 +844,12 @@ export default function SettingsPage({
                         type="button"
                       >
                         <span
-                          className={`flex size-[18px] shrink-0 items-center justify-center ${
-                            selected
+                          className={`flex size-[18px] shrink-0 items-center justify-center ${selected
                               ? "text-[#24141d]"
                               : isDark
                                 ? "text-[#ff7fc0]"
                                 : "text-[#d94d93]"
-                          }`}
+                            }`}
                         >
                           <InterestIcon height={17} id={id} width={17} />
                         </span>
@@ -884,11 +859,10 @@ export default function SettingsPage({
                   })}
                 </div>
                 <p
-                  className={`mt-3 flex items-center gap-1.5 text-[10px] font-medium ${
-                    profile.interests.length >= MIN_INTERESTS
+                  className={`mt-3 flex items-center gap-1.5 text-[10px] font-medium ${profile.interests.length >= MIN_INTERESTS
                       ? "text-[#328146] dark:text-emerald-400"
                       : "text-amber-600 dark:text-amber-400"
-                  }`}
+                    }`}
                 >
                   {profile.interests.length >= MIN_INTERESTS && (
                     <Check className="shrink-0" size={12} />
@@ -900,47 +874,6 @@ export default function SettingsPage({
                       : "Minimum four required"}
                   </span>
                 </p>
-              </SettingsPanel>
-
-              <SettingsPanel isDark={isDark} title="Facebook · Optional">
-                <p className={`mt-3 text-[10px] ${mutedText}`}>Facebook nick saved on your public profile</p>
-                {editingFacebook ? (
-                  <input
-                    aria-label="Facebook nick"
-                    className={`${inputClass} mt-2`}
-                    onChange={(event) => setFacebookDraft(event.target.value)}
-                    maxLength={255}
-                    value={facebookDraft}
-                  />
-                ) : (
-                  <div className={`mt-2 h-10 rounded-full border px-3 py-2.5 text-xs ${isDark ? "border-[#303843] bg-[#1b222c]" : "border-gray-200 bg-gray-100"}`}>
-                    {profile.facebook || "Not set"}
-                  </div>
-                )}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <ActionButton
-                    onClick={() => {
-                      if (editingFacebook) {
-                        updateProfile("facebook", facebookDraft.trim());
-                        updateProfile("facebookConnected", Boolean(facebookDraft.trim()));
-                        setEditingFacebook(false);
-                      } else {
-                        setFacebookDraft(profile.facebook);
-                        setEditingFacebook(true);
-                      }
-                    }}
-                  >
-                    {editingFacebook ? "Save nick" : "Edit nick"}
-                  </ActionButton>
-                  <ActionButton onClick={() => {
-                    updateProfile("facebook", "");
-                    updateProfile("facebookConnected", false);
-                    setFacebookDraft("");
-                    setEditingFacebook(false);
-                  }}>
-                    Remove nick
-                  </ActionButton>
-                </div>
               </SettingsPanel>
 
               <SettingsPanel isDark={isDark} title="Instagram username · Optional">
@@ -1180,11 +1113,10 @@ export default function SettingsPage({
                   {["light", "dark"].map((theme) => (
                     <button
                       aria-pressed={(preferences.theme || (isDark ? "dark" : "light")) === theme}
-                      className={`flex h-8 items-center gap-1 rounded-full border px-3 text-[10px] ${
-                        (preferences.theme || (isDark ? "dark" : "light")) === theme
+                      className={`flex h-8 items-center gap-1 rounded-full border px-3 text-[10px] ${(preferences.theme || (isDark ? "dark" : "light")) === theme
                           ? "border-[#e65a9c] bg-[#fce8f2] text-[#ad316b] dark:bg-[#2e2030] dark:text-[#ff87c2]"
                           : "border-current/15"
-                      }`}
+                        }`}
                       key={theme}
                       onClick={() => handleThemeChange(theme)}
                       type="button"

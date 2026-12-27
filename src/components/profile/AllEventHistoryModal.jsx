@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, Check, Clock, Sparkles, X } from "lucide-react";
+import { StylishScrollbarTrack } from "../ui/StylishScroll";
+import { useStylishScroll } from "../ui/useStylishScroll";
 import {
   formatEventHistory,
   getEventHistoryModalTitle,
@@ -54,6 +56,7 @@ export default function AllEventHistoryModal({
   const titleId = useId();
   const subtitleId = useId();
   const dialogRef = useRef(null);
+  const scroll = useStylishScroll({ watch: `${isOpen}-${events?.length}` });
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -138,10 +141,13 @@ export default function AllEventHistoryModal({
         </header>
 
         {adaptedEvents.length > 0 ? (
-          <ul
-            aria-label="Completed events"
-            className="mt-4 flex-1 space-y-3.5 overflow-y-auto pr-1 sm:space-y-4"
-          >
+          <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
+            <ul
+              ref={scroll.setScrollerRef}
+              onScroll={scroll.updateScrollState}
+              aria-label="Completed events"
+              className="no-scrollbar flex-1 space-y-3.5 overflow-y-auto pr-3 sm:space-y-4"
+            >
             {adaptedEvents.map((event) => {
               const displayDate = event.formattedLongDate || event.formattedDate;
               const metaLine = displayDate
@@ -184,7 +190,12 @@ export default function AllEventHistoryModal({
                 </li>
               );
             })}
-          </ul>
+            </ul>
+            <StylishScrollbarTrack
+              scroll={scroll}
+              className="absolute top-1 right-0.5 bottom-1"
+            />
+          </div>
         ) : (
           <div className="mt-4 rounded-xl border border-[#F5DCEB] bg-[#FFF6FB] px-5 py-8 text-center dark:border-[#372E4A] dark:bg-[#231D30]">
             <p className="text-[13px] font-semibold text-[#18181B] dark:text-[#F5F5F7]">

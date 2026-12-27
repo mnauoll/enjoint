@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ChevronDown,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { compressWallPhotoFile } from "../../data/imageCompression";
 import { getProfileUserKey } from "../../data/profileStore";
+import { StylishTextarea } from "../ui/StylishScroll";
 import EmojiPickerPopover from "./EmojiPickerPopover";
 import {
   WALL_REACTION_EMOJIS,
@@ -60,6 +61,17 @@ function MemberAvatar({
       )}
     </div>
   );
+}
+
+function syncTextareaHeight(element) {
+  if (!element) return;
+  const previousHeight = element.offsetHeight;
+  if (previousHeight > 0) {
+    element.style.marginBottom = `${previousHeight}px`;
+  }
+  element.style.height = "0px";
+  element.style.height = `${element.scrollHeight}px`;
+  element.style.marginBottom = "";
 }
 
 function isSameReplyTarget(left, right) {
@@ -132,6 +144,31 @@ function ProfileWallCardInner({
       replyInputRef.current?.focus();
     }
   }, [activeReplyPostId, activeReplyId]);
+
+  useLayoutEffect(() => {
+    const element = replyInputRef.current;
+    if (!element) return undefined;
+
+    syncTextareaHeight(element);
+
+    if (typeof ResizeObserver === "undefined") return undefined;
+    let lastWidth = element.clientWidth;
+    const observer = new ResizeObserver(() => {
+      const current = replyInputRef.current;
+      if (!current) return;
+      const nextWidth = current.clientWidth;
+      if (nextWidth !== lastWidth) {
+        lastWidth = nextWidth;
+        syncTextareaHeight(current);
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [activeReplyPostId, activeReplyId]);
+
+  useLayoutEffect(() => {
+    syncTextareaHeight(replyInputRef.current);
+  }, [replyText, activeReplyPostId, activeReplyId]);
 
   useEffect(() => {
     const hasOpenPopover =
@@ -524,105 +561,113 @@ function ProfileWallCardInner({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <MemberAvatar
-            avatar={actorAvatar}
-            name={actorName}
-            sizeClass="size-6"
-            textClass="text-[10px]"
-          />
-          <input
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="mt-0.5 shrink-0">
+            <MemberAvatar
+              avatar={actorAvatar}
+              name={actorName}
+              sizeClass="size-6"
+              textClass="text-[10px]"
+            />
+          </div>
+          <textarea
             aria-label={`Write a reply to ${replyTarget.authorName}`}
-            className="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-[#262626] outline-none placeholder:text-[#9CA3AF] dark:text-[#F3F4F6] dark:placeholder:text-[#6E7085]"
+            className="min-h-[28px] min-w-[140px] flex-1 resize-none overflow-hidden border-0 bg-transparent py-1 text-[13px] leading-[1.5] break-words wrap-anywhere text-[#262626] outline-none placeholder:text-[#9CA3AF] dark:text-[#F3F4F6] dark:placeholder:text-[#6E7085]"
             onChange={(event) => setReplyText(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Escape" && !showReplyEmoji) {
                 event.preventDefault();
                 handleCancelReply();
+                return;
+              }
+              if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+                handleSubmitReply(event);
               }
             }}
             placeholder={`Reply to ${replyTarget.authorName}...`}
             ref={replyInputRef}
-            type="text"
+            rows={1}
             value={replyText}
           />
-          <input
-            accept="image/*"
-            className="hidden"
-            onChange={handleReplyPhotoChange}
-            ref={replyFileInputRef}
-            type="file"
-          />
-          <button
-            aria-label={
-              replyPhoto ? "Replace attached reply photo" : "Attach a photo to reply"
-            }
-            className={`flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${replyPhoto
+          <div className="ml-auto flex shrink-0 items-center gap-1 self-end">
+            <input
+              accept="image/*"
+              className="hidden"
+              onChange={handleReplyPhotoChange}
+              ref={replyFileInputRef}
+              type="file"
+            />
+            <button
+              aria-label={
+                replyPhoto ? "Replace attached reply photo" : "Attach a photo to reply"
+              }
+              className={`flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${replyPhoto
                 ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
                 : "text-[#52525B] hover:bg-[#FCE7F3]/70 hover:text-[#A12661] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
-              }`}
-            disabled={isCompressingReplyPhoto}
-            onClick={() => replyFileInputRef.current?.click()}
-            title={
-              replyPhoto
-                ? "Replace photo (1 photo max)"
-                : "Attach photo (1 photo max)"
-            }
-            type="button"
-          >
-            <ImageIcon aria-hidden="true" className="size-3.5" />
-          </button>
-
-          <div className="relative shrink-0" data-wall-popover="reply-emoji">
-            <button
-              aria-expanded={showReplyEmoji}
-              aria-haspopup="menu"
-              aria-label="Insert emoji into reply"
-              className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${showReplyEmoji
-                  ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
-                  : "text-[#52525B] hover:bg-[#FCE7F3]/70 hover:text-[#A12661] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
                 }`}
-              onClick={() => {
-                setShowComposerEmoji(false);
-                setReactionPickerKey(null);
-                setMenuItemKey(null);
-                setShowReplyEmoji((open) => !open);
-              }}
-              title="Insert emoji"
+              disabled={isCompressingReplyPhoto}
+              onClick={() => replyFileInputRef.current?.click()}
+              title={
+                replyPhoto
+                  ? "Replace photo (1 photo max)"
+                  : "Attach photo (1 photo max)"
+              }
               type="button"
             >
-              <SmilePlus aria-hidden="true" className="size-3.5" />
+              <ImageIcon aria-hidden="true" className="size-3.5" />
             </button>
 
-            {showReplyEmoji && (
-              <EmojiPickerPopover
-                align="right"
-                onSelect={handleInsertReplyEmoji}
-              />
-            )}
-          </div>
+            <div className="relative shrink-0" data-wall-popover="reply-emoji">
+              <button
+                aria-expanded={showReplyEmoji}
+                aria-haspopup="menu"
+                aria-label="Insert emoji into reply"
+                className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${showReplyEmoji
+                  ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                  : "text-[#52525B] hover:bg-[#FCE7F3]/70 hover:text-[#A12661] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+                  }`}
+                onClick={() => {
+                  setShowComposerEmoji(false);
+                  setReactionPickerKey(null);
+                  setMenuItemKey(null);
+                  setShowReplyEmoji((open) => !open);
+                }}
+                title="Insert emoji"
+                type="button"
+              >
+                <SmilePlus aria-hidden="true" className="size-3.5" />
+              </button>
 
-          <button
-            aria-label="Send reply"
-            className={`flex size-7 shrink-0 items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${canSubmitReply && !isCompressingReplyPhoto
+              {showReplyEmoji && (
+                <EmojiPickerPopover
+                  align="right"
+                  onSelect={handleInsertReplyEmoji}
+                />
+              )}
+            </div>
+
+            <button
+              aria-label="Send reply"
+              className={`flex size-7 shrink-0 items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${canSubmitReply && !isCompressingReplyPhoto
                 ? "cursor-pointer text-[#A12661] hover:bg-[#FCE7F3] dark:text-[#F472B6] dark:hover:bg-[#2A1526]"
                 : "cursor-not-allowed text-[#9CA3AF] opacity-45 dark:text-[#6B7280]"
-              }`}
-            disabled={!canSubmitReply || isCompressingReplyPhoto}
-            title="Send reply"
-            type="submit"
-          >
-            <Send aria-hidden="true" className="size-3.5" />
-          </button>
-          <button
-            aria-label="Cancel reply"
-            className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#777777] transition hover:bg-black/5 hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] dark:text-[#848699] dark:hover:bg-white/10 dark:hover:text-[#F5F5F7]"
-            onClick={handleCancelReply}
-            title="Cancel"
-            type="button"
-          >
-            <X aria-hidden="true" className="size-3.5" />
-          </button>
+                }`}
+              disabled={!canSubmitReply || isCompressingReplyPhoto}
+              title="Send reply"
+              type="submit"
+            >
+              <Send aria-hidden="true" className="size-3.5" />
+            </button>
+            <button
+              aria-label="Cancel reply"
+              className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#777777] transition hover:bg-black/5 hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] dark:text-[#848699] dark:hover:bg-white/10 dark:hover:text-[#F5F5F7]"
+              onClick={handleCancelReply}
+              title="Cancel"
+              type="button"
+            >
+              <X aria-hidden="true" className="size-3.5" />
+            </button>
+          </div>
         </div>
 
         {replyPhoto && (
@@ -661,8 +706,8 @@ function ProfileWallCardInner({
         {(replyError || isCompressingReplyPhoto) && (
           <p
             className={`mt-1.5 pl-8 text-[11px] font-medium ${replyError
-                ? "text-[#DC2626] dark:text-[#F87171]"
-                : "text-[#777777] dark:text-[#848699]"
+              ? "text-[#DC2626] dark:text-[#F87171]"
+              : "text-[#777777] dark:text-[#848699]"
               }`}
             role={replyError ? "alert" : "status"}
           >
@@ -692,8 +737,9 @@ function ProfileWallCardInner({
         className="mt-4 rounded-xl border border-[#F5D0E6] bg-[#FFF7FB] p-3.5 transition-colors focus-within:border-[#FF7FC0] sm:p-4 dark:border-[#2C2A3B] dark:bg-[#181722] dark:focus-within:border-[#6E2F54]"
         onSubmit={handleSubmitPost}
       >
-        <textarea
+        <StylishTextarea
           aria-label="Write something kind on this wall"
+          trackClassName="top-0.5 right-0 bottom-0.5"
           className="w-full resize-none border-0 bg-transparent text-[14px] leading-[1.55] text-[#262626] outline-none placeholder:text-[#9CA3AF] dark:text-[#F3F4F6] dark:placeholder:text-[#6E7085]"
           onChange={(event) => setDraftText(event.target.value)}
           onKeyDown={handleComposerKeyDown}
@@ -739,8 +785,8 @@ function ProfileWallCardInner({
         {(composerError || isCompressingPhoto) && (
           <p
             className={`mt-1.5 text-[11px] font-medium ${composerError
-                ? "text-[#DC2626] dark:text-[#F87171]"
-                : "text-[#777777] dark:text-[#848699]"
+              ? "text-[#DC2626] dark:text-[#F87171]"
+              : "text-[#777777] dark:text-[#848699]"
               }`}
             role={composerError ? "alert" : "status"}
           >
@@ -760,8 +806,8 @@ function ProfileWallCardInner({
           <button
             aria-label={draftPhoto ? "Replace attached photo" : "Attach a photo"}
             className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${draftPhoto
-                ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
-                : "text-[#52525B] hover:bg-[#FCE7F3]/70 hover:text-[#A12661] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+              ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+              : "text-[#52525B] hover:bg-[#FCE7F3]/70 hover:text-[#A12661] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
               }`}
             disabled={isCompressingPhoto}
             onClick={() => fileInputRef.current?.click()}
@@ -781,8 +827,8 @@ function ProfileWallCardInner({
               aria-haspopup="menu"
               aria-label="Insert emoji"
               className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${showComposerEmoji
-                  ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
-                  : "text-[#52525B] hover:bg-[#FCE7F3]/70 hover:text-[#A12661] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+                ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                : "text-[#52525B] hover:bg-[#FCE7F3]/70 hover:text-[#A12661] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
                 }`}
               onClick={() => {
                 setShowReplyEmoji(false);
@@ -804,8 +850,8 @@ function ProfileWallCardInner({
           <button
             aria-label="Post comment"
             className={`flex size-7 items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${canSubmitPost && !isCompressingPhoto
-                ? "cursor-pointer text-[#A12661] hover:bg-[#FCE7F3] dark:text-[#F472B6] dark:hover:bg-[#2A1526]"
-                : "cursor-not-allowed text-[#9CA3AF] opacity-45 dark:text-[#6B7280]"
+              ? "cursor-pointer text-[#A12661] hover:bg-[#FCE7F3] dark:text-[#F472B6] dark:hover:bg-[#2A1526]"
+              : "cursor-not-allowed text-[#9CA3AF] opacity-45 dark:text-[#6B7280]"
               }`}
             disabled={!canSubmitPost || isCompressingPhoto}
             title="Post comment"
@@ -951,8 +997,8 @@ function ProfileWallCardInner({
                       aria-expanded={isReplyingToRootPost}
                       aria-label={`Reply to ${post.authorName}`}
                       className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${isReplyingToRootPost
-                          ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
-                          : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+                        ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                        : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
                         }`}
                       onClick={() => handleToggleReplyTarget(postReplyTarget)}
                       title={`Reply to ${post.authorName}`}
@@ -971,8 +1017,8 @@ function ProfileWallCardInner({
                         aria-haspopup="menu"
                         aria-label={`React to ${post.authorName}'s comment`}
                         className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${reactionPickerKey === postReactionKey
-                            ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
-                            : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+                          ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                          : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
                           }`}
                         onClick={() => {
                           setShowComposerEmoji(false);
@@ -1004,8 +1050,8 @@ function ProfileWallCardInner({
                               <button
                                 aria-label={`React with ${emoji}`}
                                 className={`flex size-8 cursor-pointer items-center justify-center rounded-full text-[16px] transition hover:scale-110 ${active
-                                    ? "bg-[#FDF2F8] ring-1 ring-[#B5467A] dark:bg-[#2A1526] dark:ring-[#6E2F54]"
-                                    : "hover:bg-[#FFF0F7] dark:hover:bg-[#2A1526]"
+                                  ? "bg-[#FDF2F8] ring-1 ring-[#B5467A] dark:bg-[#2A1526] dark:ring-[#6E2F54]"
+                                  : "hover:bg-[#FFF0F7] dark:hover:bg-[#2A1526]"
                                   }`}
                                 key={emoji}
                                 onClick={() =>
@@ -1032,8 +1078,8 @@ function ProfileWallCardInner({
                           aria-haspopup="menu"
                           aria-label="Comment options"
                           className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${menuItemKey === postMenuKey
-                              ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
-                              : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+                            ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                            : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
                             }`}
                           onClick={() => {
                             setShowComposerEmoji(false);
@@ -1253,8 +1299,8 @@ function ProfileWallCardInner({
                                     aria-expanded={isReplyingToThisReply}
                                     aria-label={`Reply to ${reply.authorName}`}
                                     className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-full px-2 text-[11.5px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${isReplyingToThisReply
-                                        ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
-                                        : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+                                      ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                                      : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
                                       }`}
                                     onClick={() =>
                                       handleToggleReplyTarget(nestedReplyTarget)
@@ -1280,8 +1326,8 @@ function ProfileWallCardInner({
                                       aria-haspopup="menu"
                                       aria-label={`React to ${reply.authorName}'s reply`}
                                       className={`flex size-6 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${reactionPickerKey === replyReactionKey
-                                          ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
-                                          : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+                                        ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                                        : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
                                         }`}
                                       onClick={() => {
                                         setShowComposerEmoji(false);
@@ -1320,8 +1366,8 @@ function ProfileWallCardInner({
                                             <button
                                               aria-label={`React with ${emoji}`}
                                               className={`flex size-8 cursor-pointer items-center justify-center rounded-full text-[16px] transition hover:scale-110 ${active
-                                                  ? "bg-[#FDF2F8] ring-1 ring-[#B5467A] dark:bg-[#2A1526] dark:ring-[#6E2F54]"
-                                                  : "hover:bg-[#FFF0F7] dark:hover:bg-[#2A1526]"
+                                                ? "bg-[#FDF2F8] ring-1 ring-[#B5467A] dark:bg-[#2A1526] dark:ring-[#6E2F54]"
+                                                : "hover:bg-[#FFF0F7] dark:hover:bg-[#2A1526]"
                                                 }`}
                                               key={emoji}
                                               onClick={() =>
@@ -1354,8 +1400,8 @@ function ProfileWallCardInner({
                                         aria-haspopup="menu"
                                         aria-label={`Reply options for ${reply.authorName}`}
                                         className={`flex size-6 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF7FC0] ${menuItemKey === replyMenuKey
-                                            ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
-                                            : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
+                                          ? "bg-[#FCE7F3] text-[#A12661] dark:bg-[#2A1526] dark:text-[#F472B6]"
+                                          : "bg-[#F4F4F6] text-[#52525B] hover:bg-[#FCE7F3] hover:text-[#A12661] dark:bg-[#1E1D2B] dark:text-[#9CA3AF] dark:hover:bg-[#2A1526] dark:hover:text-[#F472B6]"
                                           }`}
                                         onClick={() => {
                                           setShowComposerEmoji(false);

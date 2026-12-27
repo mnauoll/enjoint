@@ -1,16 +1,13 @@
 const SIM_RESOLUTION = 128;
 const DYE_RESOLUTION = 1024;
-const DENSITY_DISSIPATION = 1;
-const VELOCITY_DISSIPATION = 0.2;
+const DENSITY_DISSIPATION = 1.35;
+const VELOCITY_DISSIPATION = 0.24;
 const PRESSURE = 0.8;
 const PRESSURE_ITERATIONS = 20;
-const CURL = 30;
-const SPLAT_RADIUS = 0.25;
-const SPLAT_FORCE = 6000;
-const BLOOM_INTENSITY = 0.8;
-const BLOOM_THRESHOLD = 0.6;
-const BLOOM_SOFT_KNEE = 0.7;
-const SUNRAYS_WEIGHT = 1;
+const CURL = 25;
+const SPLAT_RADIUS = 0.27;
+const SPLAT_FORCE = 5300;
+const MAX_DYE_MAGNITUDE = 0.95;
 
 const BASE_VERTEX = `
   precision highp float;
@@ -61,12 +58,20 @@ const SPLAT_FRAGMENT = `
   uniform vec3 uColor;
   uniform vec2 uPoint;
   uniform float uRadius;
+  uniform float uMaxMagnitude;
   void main () {
     vec2 p = vUv - uPoint;
     p.x *= uAspectRatio;
     vec3 splat = exp(-dot(p, p) / uRadius) * uColor;
     vec3 base = texture2D(uTarget, vUv).xyz;
-    gl_FragColor = vec4(base + splat, 1.0);
+    vec3 combined = base + splat;
+    if (uMaxMagnitude > 0.0) {
+      float mag = max(combined.r, max(combined.g, combined.b));
+      if (mag > uMaxMagnitude) {
+        combined *= uMaxMagnitude / mag;
+      }
+    }
+    gl_FragColor = vec4(combined, 1.0);
   }
 `;
 
@@ -201,107 +206,6 @@ const GRADIENT_FRAGMENT = `
   }
 `;
 
-const BLOOM_PREFILTER_FRAGMENT = `
-  precision highp float;
-  precision highp sampler2D;
-  varying vec2 vUv;
-  uniform sampler2D uTexture;
-  uniform vec3 uCurve;
-  uniform float uThreshold;
-  void main () {
-    vec3 c = texture2D(uTexture, vUv).rgb;
-    float br = max(c.r, max(c.g, c.b));
-    float rq = clamp(br - uCurve.x, 0.0, uCurve.y);
-    rq = uCurve.z * rq * rq;
-    c *= max(rq, br - uThreshold) / max(br, 0.0001);
-    gl_FragColor = vec4(c, 1.0);
-  }
-`;
-
-const BLOOM_BLUR_FRAGMENT = `
-  precision highp float;
-  precision highp sampler2D;
-  varying vec2 vUv;
-  uniform sampler2D uTexture;
-  uniform vec2 uTexelSize;
-  void main () {
-    vec3 sum = texture2D(uTexture, vUv).rgb * 0.227027;
-    sum += texture2D(uTexture, vUv + vec2(uTexelSize.x * 1.384615, uTexelSize.y * 1.384615)).rgb * 0.316216;
-    sum += texture2D(uTexture, vUv - vec2(uTexelSize.x * 1.384615, uTexelSize.y * 1.384615)).rgb * 0.316216;
-    sum += texture2D(uTexture, vUv + vec2(uTexelSize.x * 3.230769, uTexelSize.y * 3.230769)).rgb * 0.070270;
-    sum += texture2D(uTexture, vUv - vec2(uTexelSize.x * 3.230769, uTexelSize.y * 3.230769)).rgb * 0.070270;
-    gl_FragColor = vec4(sum, 1.0);
-  }
-`;
-
-const BLOOM_FINAL_FRAGMENT = `
-  precision highp float;
-  precision highp sampler2D;
-  varying vec2 vL;
-  varying vec2 vR;
-  varying vec2 vT;
-  varying vec2 vB;
-  uniform sampler2D uTexture;
-  uniform float uIntensity;
-  void main () {
-    vec4 sum = texture2D(uTexture, vL);
-    sum += texture2D(uTexture, vR);
-    sum += texture2D(uTexture, vT);
-    sum += texture2D(uTexture, vB);
-    gl_FragColor = sum * 0.25 * uIntensity;
-  }
-`;
-
-const SUNRAYS_MASK_FRAGMENT = `
-  precision highp float;
-  precision highp sampler2D;
-  varying vec2 vUv;
-  uniform sampler2D uTexture;
-  void main () {
-    vec4 c = texture2D(uTexture, vUv);
-    float brightness = max(c.r, max(c.g, c.b));
-    float mask = 1.0 - min(max(brightness * 20.0, 0.0), 0.8);
-    gl_FragColor = vec4(mask, 0.0, 0.0, 1.0);
-  }
-`;
-
-const SUNRAYS_FRAGMENT = `
-  precision highp float;
-  precision highp sampler2D;
-  varying vec2 vUv;
-  uniform sampler2D uTexture;
-  uniform float uWeight;
-  void main () {
-    float density = 0.3;
-    float decay = 0.95;
-    float exposure = 0.7;
-    vec2 coord = vUv;
-    vec2 dir = (vUv - 0.5) * density / 16.0;
-    float illuminationDecay = 1.0;
-    float color = texture2D(uTexture, vUv).r;
-    for (int i = 0; i < 16; i += 1) {
-      coord -= dir;
-      color += texture2D(uTexture, coord).r * illuminationDecay * uWeight;
-      illuminationDecay *= decay;
-    }
-    gl_FragColor = vec4(color * exposure, 0.0, 0.0, 1.0);
-  }
-`;
-
-const BLUR_FRAGMENT = `
-  precision highp float;
-  precision highp sampler2D;
-  varying vec2 vUv;
-  uniform sampler2D uTexture;
-  uniform vec2 uTexelSize;
-  void main () {
-    vec4 sum = texture2D(uTexture, vUv - uTexelSize) * 0.29411764;
-    sum += texture2D(uTexture, vUv) * 0.4117647;
-    sum += texture2D(uTexture, vUv + uTexelSize) * 0.29411764;
-    gl_FragColor = sum;
-  }
-`;
-
 const DISPLAY_FRAGMENT = `
   precision highp float;
   precision highp sampler2D;
@@ -311,14 +215,9 @@ const DISPLAY_FRAGMENT = `
   varying vec2 vT;
   varying vec2 vB;
   uniform sampler2D uTexture;
-  uniform sampler2D uBloom;
-  uniform sampler2D uSunrays;
   uniform vec2 uTexelSize;
-  uniform float uLightBoost;
-  vec3 linearToGamma (vec3 color) {
-    color = max(color, vec3(0.0));
-    return max(1.055 * pow(color, vec3(0.416666667)) - 0.055, vec3(0.0));
-  }
+  uniform float uMaxOpacity;
+  uniform float uColorScale;
   void main () {
     vec3 c = texture2D(uTexture, vUv).rgb;
     vec3 lc = texture2D(uTexture, vL).rgb;
@@ -327,18 +226,13 @@ const DISPLAY_FRAGMENT = `
     vec3 bc = texture2D(uTexture, vB).rgb;
     float dx = length(rc) - length(lc);
     float dy = length(tc) - length(bc);
-    vec3 n = normalize(vec3(dx, dy, length(uTexelSize)));
-    float diffuse = clamp(dot(n, vec3(0.0, 0.0, 1.0)) + 0.7, 0.7, 1.0);
-    c *= diffuse;
-    vec3 bloom = texture2D(uBloom, vUv).rgb;
-    float sunrays = texture2D(uSunrays, vUv).r;
-    c *= sunrays;
-    bloom *= sunrays;
-    bloom = linearToGamma(bloom);
-    c += bloom;
-    c *= uLightBoost;
-    float a = max(c.r, max(c.g, c.b));
-    gl_FragColor = vec4(c, a);
+    vec3 n = normalize(vec3(dx, dy, length(uTexelSize) * 1.4));
+    float diffuse = clamp(dot(n, vec3(0.0, 0.0, 1.0)) + 0.82, 0.82, 1.0);
+    float intensity = max(c.r, max(c.g, c.b));
+    float strength = 1.0 - exp(-intensity * 1.85);
+    vec3 tint = (c / max(intensity, 0.0001)) * uColorScale * diffuse;
+    float a = strength * uMaxOpacity;
+    gl_FragColor = vec4(tint * a, a);
   }
 `;
 
@@ -387,9 +281,9 @@ const BRAND_ORANGE = { r: 255 / 255, g: 129 / 255, b: 62 / 255 };
 function nextColor() {
   const mix = Math.random();
   return {
-    r: (BRAND_PINK.r + (BRAND_ORANGE.r - BRAND_PINK.r) * mix) * 0.34,
-    g: (BRAND_PINK.g + (BRAND_ORANGE.g - BRAND_PINK.g) * mix) * 0.34,
-    b: (BRAND_PINK.b + (BRAND_ORANGE.b - BRAND_PINK.b) * mix) * 0.34,
+    r: (BRAND_PINK.r + (BRAND_ORANGE.r - BRAND_PINK.r) * mix) * 0.26,
+    g: (BRAND_PINK.g + (BRAND_ORANGE.g - BRAND_PINK.g) * mix) * 0.26,
+    b: (BRAND_PINK.b + (BRAND_ORANGE.b - BRAND_PINK.b) * mix) * 0.26,
   };
 }
 
@@ -428,7 +322,9 @@ export function createAuthFluid(canvas, getIsDark) {
     throw new Error("WebGL is not available");
   }
 
-  const isWebGL2 = typeof WebGL2RenderingContext !== "undefined" && gl instanceof WebGL2RenderingContext;
+  const isWebGL2 =
+    typeof WebGL2RenderingContext !== "undefined" &&
+    gl instanceof WebGL2RenderingContext;
   let halfFloatTexType = gl.HALF_FLOAT;
   let supportLinearFiltering = true;
 
@@ -441,7 +337,9 @@ export function createAuthFluid(canvas, getIsDark) {
       throw new Error("Half float textures are not available");
     }
     halfFloatTexType = halfFloat.HALF_FLOAT_OES;
-    supportLinearFiltering = Boolean(gl.getExtension("OES_texture_half_float_linear"));
+    supportLinearFiltering = Boolean(
+      gl.getExtension("OES_texture_half_float_linear"),
+    );
   }
 
   gl.clearColor(0, 0, 0, 0);
@@ -456,7 +354,13 @@ export function createAuthFluid(canvas, getIsDark) {
     gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, 4, 4, 0, format, type, null);
     const fbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.framebufferTexture2D(
+      gl.FRAMEBUFFER,
+      gl.COLOR_ATTACHMENT0,
+      gl.TEXTURE_2D,
+      texture,
+      0,
+    );
     const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
     gl.deleteFramebuffer(fbo);
     gl.deleteTexture(texture);
@@ -506,21 +410,23 @@ export function createAuthFluid(canvas, getIsDark) {
   const vorticityProgram = createProgram(gl, VORTICITY_FRAGMENT);
   const pressureProgram = createProgram(gl, PRESSURE_FRAGMENT);
   const gradientProgram = createProgram(gl, GRADIENT_FRAGMENT);
-  const bloomPrefilterProgram = createProgram(gl, BLOOM_PREFILTER_FRAGMENT);
-  const bloomBlurProgram = createProgram(gl, BLOOM_BLUR_FRAGMENT);
-  const bloomFinalProgram = createProgram(gl, BLOOM_FINAL_FRAGMENT);
-  const sunraysMaskProgram = createProgram(gl, SUNRAYS_MASK_FRAGMENT);
-  const sunraysProgram = createProgram(gl, SUNRAYS_FRAGMENT);
-  const blurProgram = createProgram(gl, BLUR_FRAGMENT);
   const displayProgram = createProgram(gl, DISPLAY_FRAGMENT);
 
   const blit = (() => {
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, -1, 1, 1, 1, 1, -1]), gl.STATIC_DRAW);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, -1, 1, 1, 1, 1, -1]),
+      gl.STATIC_DRAW,
+    );
     const elementBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elementBuffer);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2, 0, 2, 3]), gl.STATIC_DRAW);
+    gl.bufferData(
+      gl.ELEMENT_ARRAY_BUFFER,
+      new Uint16Array([0, 1, 2, 0, 2, 3]),
+      gl.STATIC_DRAW,
+    );
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.enableVertexAttribArray(0);
 
@@ -548,7 +454,13 @@ export function createAuthFluid(canvas, getIsDark) {
 
     const fbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.framebufferTexture2D(
+      gl.FRAMEBUFFER,
+      gl.COLOR_ATTACHMENT0,
+      gl.TEXTURE_2D,
+      texture,
+      0,
+    );
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
@@ -603,9 +515,25 @@ export function createAuthFluid(canvas, getIsDark) {
     return next;
   };
 
-  const resizeDoubleFBO = (target, w, h, internalFormat, format, type, filter) => {
+  const resizeDoubleFBO = (
+    target,
+    w,
+    h,
+    internalFormat,
+    format,
+    type,
+    filter,
+  ) => {
     if (target.width === w && target.height === h) return target;
-    target.read = resizeFBO(target.read, w, h, internalFormat, format, type, filter);
+    target.read = resizeFBO(
+      target.read,
+      w,
+      h,
+      internalFormat,
+      format,
+      type,
+      filter,
+    );
     target.write = createFBO(w, h, internalFormat, format, type, filter);
     target.width = w;
     target.height = h;
@@ -630,57 +558,6 @@ export function createAuthFluid(canvas, getIsDark) {
   let divergence;
   let curl;
   let pressure;
-  let bloom;
-  let bloomFramebuffers = [];
-  let sunrays;
-  let sunraysTemp;
-
-  const initBloomFramebuffers = () => {
-    const res = getResolution(256);
-    const filtering = supportLinearFiltering ? gl.LINEAR : gl.NEAREST;
-    bloom = createFBO(
-      res.width,
-      res.height,
-      formatRGBA.internalFormat,
-      formatRGBA.format,
-      halfFloatTexType,
-      filtering,
-    );
-    bloomFramebuffers = [];
-    for (let i = 0; i < 8; i += 1) {
-      const width = res.width >> (i + 1);
-      const height = res.height >> (i + 1);
-      if (width < 2 || height < 2) break;
-      bloomFramebuffers.push(
-        createFBO(
-          width,
-          height,
-          formatRGBA.internalFormat,
-          formatRGBA.format,
-          halfFloatTexType,
-          filtering,
-        ),
-      );
-    }
-
-    const sunRes = getResolution(196);
-    sunrays = createFBO(
-      sunRes.width,
-      sunRes.height,
-      formatR.internalFormat,
-      formatR.format,
-      halfFloatTexType,
-      filtering,
-    );
-    sunraysTemp = createFBO(
-      sunRes.width,
-      sunRes.height,
-      formatR.internalFormat,
-      formatR.format,
-      halfFloatTexType,
-      filtering,
-    );
-  };
 
   const initFramebuffers = () => {
     const simRes = getResolution(SIM_RESOLUTION);
@@ -689,23 +566,79 @@ export function createAuthFluid(canvas, getIsDark) {
     const filtering = supportLinearFiltering ? gl.LINEAR : gl.NEAREST;
 
     dye = dye
-      ? resizeDoubleFBO(dye, dyeRes.width, dyeRes.height, formatRGBA.internalFormat, formatRGBA.format, texType, filtering)
-      : createDoubleFBO(dyeRes.width, dyeRes.height, formatRGBA.internalFormat, formatRGBA.format, texType, filtering);
+      ? resizeDoubleFBO(
+          dye,
+          dyeRes.width,
+          dyeRes.height,
+          formatRGBA.internalFormat,
+          formatRGBA.format,
+          texType,
+          filtering,
+        )
+      : createDoubleFBO(
+          dyeRes.width,
+          dyeRes.height,
+          formatRGBA.internalFormat,
+          formatRGBA.format,
+          texType,
+          filtering,
+        );
 
     velocity = velocity
-      ? resizeDoubleFBO(velocity, simRes.width, simRes.height, formatRG.internalFormat, formatRG.format, texType, filtering)
-      : createDoubleFBO(simRes.width, simRes.height, formatRG.internalFormat, formatRG.format, texType, filtering);
+      ? resizeDoubleFBO(
+          velocity,
+          simRes.width,
+          simRes.height,
+          formatRG.internalFormat,
+          formatRG.format,
+          texType,
+          filtering,
+        )
+      : createDoubleFBO(
+          simRes.width,
+          simRes.height,
+          formatRG.internalFormat,
+          formatRG.format,
+          texType,
+          filtering,
+        );
 
-    divergence = createFBO(simRes.width, simRes.height, formatR.internalFormat, formatR.format, texType, gl.NEAREST);
-    curl = createFBO(simRes.width, simRes.height, formatR.internalFormat, formatR.format, texType, gl.NEAREST);
-    pressure = createDoubleFBO(simRes.width, simRes.height, formatR.internalFormat, formatR.format, texType, gl.NEAREST);
-    initBloomFramebuffers();
+    divergence = createFBO(
+      simRes.width,
+      simRes.height,
+      formatR.internalFormat,
+      formatR.format,
+      texType,
+      gl.NEAREST,
+    );
+    curl = createFBO(
+      simRes.width,
+      simRes.height,
+      formatR.internalFormat,
+      formatR.format,
+      texType,
+      gl.NEAREST,
+    );
+    pressure = createDoubleFBO(
+      simRes.width,
+      simRes.height,
+      formatR.internalFormat,
+      formatR.format,
+      texType,
+      gl.NEAREST,
+    );
   };
 
   const resizeCanvas = () => {
     const rect = canvas.getBoundingClientRect();
-    const width = Math.max(1, Math.floor(rect.width * Math.min(window.devicePixelRatio || 1, 2)));
-    const height = Math.max(1, Math.floor(rect.height * Math.min(window.devicePixelRatio || 1, 2)));
+    const width = Math.max(
+      1,
+      Math.floor(rect.width * Math.min(window.devicePixelRatio || 1, 2)),
+    );
+    const height = Math.max(
+      1,
+      Math.floor(rect.height * Math.min(window.devicePixelRatio || 1, 2)),
+    );
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
@@ -718,90 +651,47 @@ export function createAuthFluid(canvas, getIsDark) {
     gl.viewport(0, 0, velocity.width, velocity.height);
     splatProgram.bind();
     gl.uniform1i(splatProgram.uniforms.uTarget, velocity.read.attach(0));
-    gl.uniform1f(splatProgram.uniforms.uAspectRatio, canvas.width / canvas.height);
+    gl.uniform1f(
+      splatProgram.uniforms.uAspectRatio,
+      canvas.width / canvas.height,
+    );
     gl.uniform2f(splatProgram.uniforms.uPoint, x, y);
     gl.uniform3f(splatProgram.uniforms.uColor, dx, dy, 0);
     let radius = SPLAT_RADIUS / 100;
-    if (canvas.width / canvas.height > 1) radius *= canvas.width / canvas.height;
+    if (canvas.width / canvas.height > 1) {
+      radius *= canvas.width / canvas.height;
+    }
     gl.uniform1f(splatProgram.uniforms.uRadius, radius);
+    gl.uniform1f(splatProgram.uniforms.uMaxMagnitude, 0.0);
     blit(velocity.write);
     velocity.swap();
 
     gl.viewport(0, 0, dye.width, dye.height);
     gl.uniform1i(splatProgram.uniforms.uTarget, dye.read.attach(0));
     gl.uniform3f(splatProgram.uniforms.uColor, color.r, color.g, color.b);
+    gl.uniform1f(splatProgram.uniforms.uMaxMagnitude, MAX_DYE_MAGNITUDE);
     blit(dye.write);
     dye.swap();
-  };
-
-  const applyBloom = (source, destination) => {
-    if (bloomFramebuffers.length < 2) return;
-    const knee = BLOOM_THRESHOLD * BLOOM_SOFT_KNEE + 0.0001;
-    bloomPrefilterProgram.bind();
-    gl.uniform3f(bloomPrefilterProgram.uniforms.uCurve, BLOOM_THRESHOLD - knee, knee * 2, 0.25 / knee);
-    gl.uniform1f(bloomPrefilterProgram.uniforms.uThreshold, BLOOM_THRESHOLD);
-    gl.uniform1i(bloomPrefilterProgram.uniforms.uTexture, source.attach(0));
-    blit(bloomFramebuffers[0]);
-
-    bloomBlurProgram.bind();
-    let last = bloomFramebuffers[0];
-    for (let i = 1; i < bloomFramebuffers.length; i += 1) {
-      const dest = bloomFramebuffers[i];
-      gl.uniform2f(bloomBlurProgram.uniforms.uTexelSize, last.texelSizeX, last.texelSizeY);
-      gl.uniform1i(bloomBlurProgram.uniforms.uTexture, last.attach(0));
-      blit(dest);
-      last = dest;
-    }
-
-    gl.blendFunc(gl.ONE, gl.ONE);
-    gl.enable(gl.BLEND);
-    for (let i = bloomFramebuffers.length - 2; i >= 0; i -= 1) {
-      const base = bloomFramebuffers[i];
-      gl.uniform2f(bloomBlurProgram.uniforms.uTexelSize, last.texelSizeX, last.texelSizeY);
-      gl.uniform1i(bloomBlurProgram.uniforms.uTexture, last.attach(0));
-      gl.viewport(0, 0, base.width, base.height);
-      blit(base);
-      last = base;
-    }
-    gl.disable(gl.BLEND);
-
-    bloomFinalProgram.bind();
-    gl.uniform2f(bloomFinalProgram.uniforms.uTexelSize, last.texelSizeX, last.texelSizeY);
-    gl.uniform1i(bloomFinalProgram.uniforms.uTexture, last.attach(0));
-    gl.uniform1f(bloomFinalProgram.uniforms.uIntensity, BLOOM_INTENSITY);
-    blit(destination);
-  };
-
-  const applySunrays = (source, mask, destination) => {
-    gl.disable(gl.BLEND);
-    sunraysMaskProgram.bind();
-    gl.uniform1i(sunraysMaskProgram.uniforms.uTexture, source.attach(0));
-    blit(mask);
-
-    sunraysProgram.bind();
-    gl.uniform1f(sunraysProgram.uniforms.uWeight, SUNRAYS_WEIGHT);
-    gl.uniform1i(sunraysProgram.uniforms.uTexture, mask.attach(0));
-    blit(destination);
-
-    blurProgram.bind();
-    gl.uniform2f(blurProgram.uniforms.uTexelSize, destination.texelSizeX, 0);
-    gl.uniform1i(blurProgram.uniforms.uTexture, destination.attach(0));
-    blit(sunraysTemp);
-    gl.uniform2f(blurProgram.uniforms.uTexelSize, 0, destination.texelSizeY);
-    gl.uniform1i(blurProgram.uniforms.uTexture, sunraysTemp.attach(0));
-    blit(destination);
   };
 
   const step = (dt) => {
     gl.disable(gl.BLEND);
 
     curlProgram.bind();
-    gl.uniform2f(curlProgram.uniforms.uTexelSize, velocity.texelSizeX, velocity.texelSizeY);
+    gl.uniform2f(
+      curlProgram.uniforms.uTexelSize,
+      velocity.texelSizeX,
+      velocity.texelSizeY,
+    );
     gl.uniform1i(curlProgram.uniforms.uVelocity, velocity.read.attach(0));
     blit(curl);
 
     vorticityProgram.bind();
-    gl.uniform2f(vorticityProgram.uniforms.uTexelSize, velocity.texelSizeX, velocity.texelSizeY);
+    gl.uniform2f(
+      vorticityProgram.uniforms.uTexelSize,
+      velocity.texelSizeX,
+      velocity.texelSizeY,
+    );
     gl.uniform1i(vorticityProgram.uniforms.uVelocity, velocity.read.attach(0));
     gl.uniform1i(vorticityProgram.uniforms.uCurlTexture, curl.attach(1));
     gl.uniform1f(vorticityProgram.uniforms.uCurl, CURL);
@@ -810,8 +700,15 @@ export function createAuthFluid(canvas, getIsDark) {
     velocity.swap();
 
     divergenceProgram.bind();
-    gl.uniform2f(divergenceProgram.uniforms.uTexelSize, velocity.texelSizeX, velocity.texelSizeY);
-    gl.uniform1i(divergenceProgram.uniforms.uVelocity, velocity.read.attach(0));
+    gl.uniform2f(
+      divergenceProgram.uniforms.uTexelSize,
+      velocity.texelSizeX,
+      velocity.texelSizeY,
+    );
+    gl.uniform1i(
+      divergenceProgram.uniforms.uVelocity,
+      velocity.read.attach(0),
+    );
     blit(divergence);
 
     clearProgram.bind();
@@ -821,8 +718,15 @@ export function createAuthFluid(canvas, getIsDark) {
     pressure.swap();
 
     pressureProgram.bind();
-    gl.uniform2f(pressureProgram.uniforms.uTexelSize, velocity.texelSizeX, velocity.texelSizeY);
-    gl.uniform1i(pressureProgram.uniforms.uDivergence, divergence.attach(0));
+    gl.uniform2f(
+      pressureProgram.uniforms.uTexelSize,
+      velocity.texelSizeX,
+      velocity.texelSizeY,
+    );
+    gl.uniform1i(
+      pressureProgram.uniforms.uDivergence,
+      divergence.attach(0),
+    );
     for (let i = 0; i < PRESSURE_ITERATIONS; i += 1) {
       gl.uniform1i(pressureProgram.uniforms.uPressure, pressure.read.attach(1));
       blit(pressure.write);
@@ -830,14 +734,22 @@ export function createAuthFluid(canvas, getIsDark) {
     }
 
     gradientProgram.bind();
-    gl.uniform2f(gradientProgram.uniforms.uTexelSize, velocity.texelSizeX, velocity.texelSizeY);
+    gl.uniform2f(
+      gradientProgram.uniforms.uTexelSize,
+      velocity.texelSizeX,
+      velocity.texelSizeY,
+    );
     gl.uniform1i(gradientProgram.uniforms.uPressure, pressure.read.attach(0));
     gl.uniform1i(gradientProgram.uniforms.uVelocity, velocity.read.attach(1));
     blit(velocity.write);
     velocity.swap();
 
     advectionProgram.bind();
-    gl.uniform2f(advectionProgram.uniforms.uTexelSize, velocity.texelSizeX, velocity.texelSizeY);
+    gl.uniform2f(
+      advectionProgram.uniforms.uTexelSize,
+      velocity.texelSizeX,
+      velocity.texelSizeY,
+    );
     gl.uniform1i(advectionProgram.uniforms.uVelocity, velocity.read.attach(0));
     gl.uniform1i(advectionProgram.uniforms.uSource, velocity.read.attach(0));
     gl.uniform1f(advectionProgram.uniforms.uDt, dt);
@@ -853,8 +765,7 @@ export function createAuthFluid(canvas, getIsDark) {
   };
 
   const render = () => {
-    applyBloom(dye.read, bloom);
-    applySunrays(dye.read, dye.write, sunrays);
+    const isDark = getIsDark();
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.enable(gl.BLEND);
     displayProgram.bind();
@@ -864,9 +775,8 @@ export function createAuthFluid(canvas, getIsDark) {
       1 / gl.drawingBufferHeight,
     );
     gl.uniform1i(displayProgram.uniforms.uTexture, dye.read.attach(0));
-    gl.uniform1i(displayProgram.uniforms.uBloom, bloom.attach(1));
-    gl.uniform1i(displayProgram.uniforms.uSunrays, sunrays.attach(2));
-    gl.uniform1f(displayProgram.uniforms.uLightBoost, getIsDark() ? 1.05 : 1.15);
+    gl.uniform1f(displayProgram.uniforms.uMaxOpacity, isDark ? 0.34 : 0.36);
+    gl.uniform1f(displayProgram.uniforms.uColorScale, isDark ? 0.94 : 0.98);
     blit(null);
     gl.disable(gl.BLEND);
   };
@@ -940,11 +850,17 @@ export function createAuthFluid(canvas, getIsDark) {
     pointer.y = 1 - (event.clientY - rect.top) / rect.height;
     pointer.color = nextColor();
     const color = {
-      r: pointer.color.r * 1.7,
-      g: pointer.color.g * 1.7,
-      b: pointer.color.b * 1.7,
+      r: pointer.color.r * 1.35,
+      g: pointer.color.g * 1.35,
+      b: pointer.color.b * 1.35,
     };
-    splat(pointer.x, pointer.y, 1000 * (Math.random() - 0.5), 1000 * (Math.random() - 0.5), color);
+    splat(
+      pointer.x,
+      pointer.y,
+      800 * (Math.random() - 0.5),
+      800 * (Math.random() - 0.5),
+      color,
+    );
   };
 
   const handlePointerUp = () => {
@@ -1002,7 +918,10 @@ export function createAuthFluid(canvas, getIsDark) {
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("pointerup", handlePointerUp);
-      document.documentElement.removeEventListener("mouseleave", handlePointerLeave);
+      document.documentElement.removeEventListener(
+        "mouseleave",
+        handlePointerLeave,
+      );
     },
   };
 }

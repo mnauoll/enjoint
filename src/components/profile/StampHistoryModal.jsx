@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { StylishScrollbarTrack } from "../ui/StylishScroll";
+import { useStylishScroll } from "../ui/useStylishScroll";
 import StampArtwork from "./StampArtwork";
 
 export default function StampHistoryModal({
@@ -14,6 +16,8 @@ export default function StampHistoryModal({
   onRemoveStamp,
   onGiverClick,
 }) {
+  const scroll = useStylishScroll({ watch: `${isOpen}-${receivedStamps.length}` });
+
   useEffect(() => {
     if (!isOpen) return undefined;
     const handleKeyDown = (event) => {
@@ -71,7 +75,12 @@ export default function StampHistoryModal({
           </button>
         </div>
 
-        <div className="mt-4 flex-1 overflow-y-auto pr-1">
+        <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
+          <div
+            ref={scroll.setScrollerRef}
+            onScroll={scroll.updateScrollState}
+            className="no-scrollbar flex-1 overflow-y-auto pr-3"
+          >
           {receivedStamps.length > 0 ? (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {receivedStamps.map((stamp) => {
@@ -131,6 +140,11 @@ export default function StampHistoryModal({
               </p>
             </div>
           )}
+          </div>
+          <StylishScrollbarTrack
+            scroll={scroll}
+            className="absolute top-1 right-0.5 bottom-1"
+          />
         </div>
 
         <div className="mt-5 flex flex-col gap-3 rounded-xl border border-[#F5D0E6] bg-[#FFF5FA] px-[18px] py-[15px] sm:flex-row sm:items-center sm:justify-between dark:border-[#3E2C4D] dark:bg-[#241B2E]">

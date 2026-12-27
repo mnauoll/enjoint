@@ -103,12 +103,12 @@ export default function ImageCropDialog({
   const zoom = zoomPercent / 100;
   const coverScale = baseImg
     ? computeRotatedCoverScale(
-        baseImg.width,
-        baseImg.height,
-        frame.w,
-        frame.h,
-        angle,
-      )
+      baseImg.width,
+      baseImg.height,
+      frame.w,
+      frame.h,
+      angle,
+    )
     : 1;
   const scale = coverScale * zoom;
 
@@ -206,11 +206,10 @@ export default function ImageCropDialog({
 
   if (typeof document === "undefined") return null;
 
-  const numberInputClass = `h-7 w-16 rounded-lg border px-2 text-center text-xs font-semibold outline-none transition focus:border-[#ff7fc0] ${
-    isDark
+  const numberInputClass = `h-7 w-16 rounded-lg border px-2 text-center text-xs font-semibold outline-none transition focus:border-[#ff7fc0] ${isDark
       ? "border-white/15 bg-[#1b222c] text-white"
       : "border-gray-200 bg-gray-100 text-[#262626]"
-  }`;
+    }`;
 
   return createPortal(
     <div
@@ -223,11 +222,10 @@ export default function ImageCropDialog({
       role="dialog"
     >
       <section
-        className={`w-full ${round ? "max-w-[380px]" : "max-w-md"} rounded-3xl border p-5 font-rubik shadow-2xl ${
-          isDark
+        className={`w-full ${round ? "max-w-[380px]" : "max-w-md"} rounded-3xl border p-5 font-rubik shadow-2xl ${isDark
             ? "border-[#29313b] bg-[#11161d] text-white"
             : "border-gray-200 bg-white text-[#262626]"
-        }`}
+          }`}
       >
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-base font-bold" id="crop-image-title">

@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   INTERESTS,
   MIN_INTERESTS,
   normalizeInterests,
 } from "../../../data/interests";
 import InterestIcon from "../../InterestIcon";
+import { StylishScrollbarTrack } from "../../ui/StylishScroll";
+import { useStylishScroll } from "../../ui/useStylishScroll";
 import { PrimaryButton, StepHeading } from "../RegistrationUI";
 
 const Step5Interests = ({ onNext, initialData }) => {
@@ -12,38 +14,7 @@ const Step5Interests = ({ onNext, initialData }) => {
     normalizeInterests(initialData?.interests || []),
   );
   const [showError, setShowError] = useState(false);
-  const [scrollState, setScrollState] = useState({
-    top: 0,
-    max: 0,
-    ratio: 1,
-  });
-  const scrollerRef = useRef(null);
-  const dragRef = useRef(null);
-
-  const updateScrollState = () => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-
-    const max = Math.max(scroller.scrollHeight - scroller.clientHeight, 0);
-    setScrollState({
-      top: scroller.scrollTop,
-      max,
-      ratio:
-        scroller.scrollHeight > 0
-          ? scroller.clientHeight / scroller.scrollHeight
-          : 1,
-    });
-  };
-
-  useEffect(() => {
-    updateScrollState();
-    const scroller = scrollerRef.current;
-    if (!scroller) return undefined;
-
-    const observer = new ResizeObserver(updateScrollState);
-    observer.observe(scroller);
-    return () => observer.disconnect();
-  }, []);
+  const scroll = useStylishScroll({ threshold: 4 });
 
   const toggleInterest = (id) => {
     setSelectedInterests((prev) => {
@@ -60,12 +31,6 @@ const Step5Interests = ({ onNext, initialData }) => {
   };
 
   const isValid = selectedInterests.length >= MIN_INTERESTS;
-  const needsScroll = scrollState.max > 4;
-  const thumbHeight = Math.max(scrollState.ratio * 100, 22);
-  const thumbOffset =
-    scrollState.max > 0
-      ? (scrollState.top / scrollState.max) * (100 - thumbHeight)
-      : 0;
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -76,49 +41,6 @@ const Step5Interests = ({ onNext, initialData }) => {
     }
 
     onNext({ interests: selectedInterests });
-  };
-
-  const handleTrackPointerDown = (event) => {
-    const scroller = scrollerRef.current;
-    if (!scroller || scrollState.max <= 0) return;
-
-    const track = event.currentTarget;
-    const rect = track.getBoundingClientRect();
-    const thumbSize = Math.max(rect.height * scrollState.ratio, 28);
-    const clickY = event.clientY - rect.top;
-    const nextTop = Math.min(
-      Math.max(clickY - thumbSize / 2, 0),
-      rect.height - thumbSize,
-    );
-    scroller.scrollTop = (nextTop / (rect.height - thumbSize)) * scrollState.max;
-    updateScrollState();
-
-    dragRef.current = {
-      startY: event.clientY,
-      startTop: scroller.scrollTop,
-      trackHeight: rect.height,
-      thumbSize,
-    };
-    try {
-      track.setPointerCapture(event.pointerId);
-    } catch {
-      // Synthetic or already-released pointers can skip capture.
-    }
-  };
-
-  const handleTrackPointerMove = (event) => {
-    const drag = dragRef.current;
-    const scroller = scrollerRef.current;
-    if (!drag || !scroller) return;
-
-    const travel = Math.max(drag.trackHeight - drag.thumbSize, 1);
-    const delta = event.clientY - drag.startY;
-    scroller.scrollTop = drag.startTop + (delta / travel) * scrollState.max;
-    updateScrollState();
-  };
-
-  const handleTrackPointerUp = () => {
-    dragRef.current = null;
   };
 
   return (
@@ -134,9 +56,9 @@ const Step5Interests = ({ onNext, initialData }) => {
       >
         <div className="relative w-full">
           <div
-            ref={scrollerRef}
+            ref={scroll.setScrollerRef}
             className="no-scrollbar flex max-h-[min(400px,calc(100vh-340px))] w-full flex-wrap content-start justify-center gap-2.5 overflow-y-auto py-1"
-            onScroll={updateScrollState}
+            onScroll={scroll.updateScrollState}
           >
             {INTERESTS.map((item) => {
               const isSelected = selectedInterests.includes(item.id);
@@ -168,24 +90,10 @@ const Step5Interests = ({ onNext, initialData }) => {
             })}
           </div>
 
-          {needsScroll && (
-            <div
-              aria-hidden="true"
-              className="absolute top-1 -right-3 bottom-1 w-1.5 cursor-pointer rounded-full bg-brand-pink/15 dark:bg-white/10"
-              onPointerDown={handleTrackPointerDown}
-              onPointerMove={handleTrackPointerMove}
-              onPointerUp={handleTrackPointerUp}
-              onPointerCancel={handleTrackPointerUp}
-            >
-              <div
-                className="absolute inset-x-0 rounded-full bg-[linear-gradient(180deg,#ff7fc0_0%,#ff813e_100%)] shadow-[0_0_10px_rgba(255,127,192,0.45)]"
-                style={{
-                  height: `${thumbHeight}%`,
-                  top: `${thumbOffset}%`,
-                }}
-              />
-            </div>
-          )}
+          <StylishScrollbarTrack
+            scroll={scroll}
+            className="absolute top-1 -right-3 bottom-1"
+          />
         </div>
 
         <div className="mt-3 flex flex-col items-center gap-1">

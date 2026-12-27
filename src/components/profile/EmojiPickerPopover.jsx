@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { EMOJI_CATEGORIES } from "../../data/emojiCatalog";
+import { StylishScrollbarTrack } from "../ui/StylishScroll";
+import { useStylishScroll } from "../ui/useStylishScroll";
 
 export default function EmojiPickerPopover({ align = "left", onSelect }) {
   const [activeCategoryId, setActiveCategoryId] = useState(
@@ -35,6 +37,9 @@ export default function EmojiPickerPopover({ align = "left", onSelect }) {
     EMOJI_CATEGORIES[0];
 
   const displayedEmojis = searchResults ?? activeCategory.emojis;
+  const scroll = useStylishScroll({
+    watch: `${activeCategoryId}-${trimmedQuery}-${displayedEmojis.length}`,
+  });
 
   return (
     <div
@@ -109,27 +114,37 @@ export default function EmojiPickerPopover({ align = "left", onSelect }) {
       </div>
 
       {/* Scrollable emoji grid */}
-      <div className="mt-1 max-h-[196px] overflow-y-auto pr-0.5">
-        {displayedEmojis.length > 0 ? (
-          <div className="grid grid-cols-8 gap-0.5">
-            {displayedEmojis.map(([emoji, keywords], index) => (
-              <button
-                aria-label={`Insert ${emoji}`}
-                className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-[18px] leading-none transition hover:scale-110 hover:bg-[#FFF0F7] focus-visible:outline-2 focus-visible:outline-[#FF7FC0] dark:hover:bg-[#2A1526]"
-                key={`${emoji}-${index}`}
-                onClick={() => onSelect?.(emoji)}
-                title={keywords.split(" ").slice(0, 2).join(" ")}
-                type="button"
-              >
-                {emoji}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="py-6 text-center text-[12px] text-[#777777] dark:text-[#848699]">
-            No matching emojis found.
-          </p>
-        )}
+      <div className="relative mt-1">
+        <div
+          ref={scroll.setScrollerRef}
+          onScroll={scroll.updateScrollState}
+          className="no-scrollbar max-h-[196px] overflow-y-auto pr-2.5"
+        >
+          {displayedEmojis.length > 0 ? (
+            <div className="grid grid-cols-8 gap-0.5">
+              {displayedEmojis.map(([emoji, keywords], index) => (
+                <button
+                  aria-label={`Insert ${emoji}`}
+                  className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-[18px] leading-none transition hover:scale-110 hover:bg-[#FFF0F7] focus-visible:outline-2 focus-visible:outline-[#FF7FC0] dark:hover:bg-[#2A1526]"
+                  key={`${emoji}-${index}`}
+                  onClick={() => onSelect?.(emoji)}
+                  title={keywords.split(" ").slice(0, 2).join(" ")}
+                  type="button"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="py-6 text-center text-[12px] text-[#777777] dark:text-[#848699]">
+              No matching emojis found.
+            </p>
+          )}
+        </div>
+        <StylishScrollbarTrack
+          scroll={scroll}
+          className="absolute top-1 right-0.5 bottom-1"
+        />
       </div>
     </div>
   );
