@@ -27,9 +27,9 @@ const Step8Notifications = ({
         Get push notifications when you get a match or receive a message.
       </StepHeading>
 
-      <div className="my-auto flex w-[329px] max-w-full flex-col items-center">
+      <div className="my-auto flex w-[332px] max-w-full flex-col items-center">
         {/* Векторный логотип колокольчика из Figma */}
-        <div className="mb-5 flex size-20 items-center justify-center rounded-full bg-brand-pink/10">
+        <div className="mb-4 flex size-[72px] items-center justify-center rounded-full bg-brand-pink/10">
           {pushEnabled ? (
             /* Включенный колокольчик: 42px x 46.67px, Border 2px */
             <svg width="42" height="47" viewBox="0 0 42 47" fill="none">
@@ -153,7 +153,7 @@ const Step8Notifications = ({
         )}
 
         {/* Зафиксированные действия снизу */}
-        <div className="absolute inset-x-0 bottom-10 flex h-[86px] flex-col items-center justify-start">
+        <div className="absolute inset-x-0 bottom-7 flex h-[78px] flex-col items-center justify-start">
           <PrimaryButton
             type="button"
             onClick={handleFinish}

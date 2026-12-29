@@ -1,9 +1,9 @@
 import { CalendarDays, MapPin, X } from "lucide-react";
+import { EventAudienceBadge, EventCategoryBadge } from "./EventAudienceBadge";
 import {
   getEventCapacity,
   getEventLocation,
   getEventParticipantCount,
-  getEventPrice,
   getEventSchedule,
 } from "./eventUtils";
 
@@ -21,6 +21,7 @@ export default function EventPreviewCard({
   const participantCount =
     participantCountOverride ?? getEventParticipantCount(event);
   const capacity = getEventCapacity(event);
+  const spotsLeft = Math.max(0, capacity - participantCount);
 
   const handleSeeMore = () => {
     onClose();
@@ -33,19 +34,20 @@ export default function EventPreviewCard({
 
   return (
     <article
-      className={`w-[280px] rounded-2xl border p-4 font-sans shadow-2xl ${
+      className={`w-[280px] overflow-hidden rounded-2xl border p-4 font-sans shadow-2xl ${
         isDark
           ? "border-white/10 bg-[#11161d] text-white"
           : "border-gray-200 bg-white text-[#262626]"
       }`}
     >
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-[#ff65ac]">
-          {event.category || event.type || "Event"}
-        </p>
+      <div className="mb-2.5 flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          <EventCategoryBadge event={event} isDark={isDark} />
+          <EventAudienceBadge event={event} isDark={isDark} />
+        </div>
         <button
           aria-label="Close event preview"
-          className="rounded-full p-1 text-current/60 transition hover:bg-black/5 hover:text-current dark:hover:bg-white/10"
+          className="shrink-0 rounded-full p-1 text-current/60 transition hover:bg-black/5 hover:text-current dark:hover:bg-white/10"
           onClick={onClose}
           type="button"
         >
@@ -53,24 +55,32 @@ export default function EventPreviewCard({
         </button>
       </div>
 
-      <h2 className="mb-3 text-base leading-tight font-bold">{event.title}</h2>
+      <h2 className="mb-3 text-base leading-tight font-bold break-words [overflow-wrap:anywhere]">
+        {event.title}
+      </h2>
 
       <div className="space-y-1.5 text-[11px]">
-        <p className="flex items-center gap-2">
-          <CalendarDays className="shrink-0 text-[#ff65ac]" size={13} />
-          <span>{getEventSchedule(event)}</span>
+        <p className="flex min-w-0 items-start gap-2">
+          <CalendarDays className="mt-0.5 shrink-0 text-[#ff65ac]" size={13} />
+          <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+            {getEventSchedule(event)}
+          </span>
         </p>
-        <p className="flex items-center gap-2">
-          <MapPin className="shrink-0 text-[#ff65ac]" size={13} />
-          <span className="truncate">{getEventLocation(event)}</span>
+        <p className="flex min-w-0 items-start gap-2">
+          <MapPin className="mt-0.5 shrink-0 text-[#ff65ac]" size={13} />
+          <span className="line-clamp-2 min-w-0 break-words [overflow-wrap:anywhere]">
+            {getEventLocation(event)}
+          </span>
         </p>
       </div>
 
-      <div className="mt-3 flex items-center justify-between text-[11px]">
+      <div className="mt-3 flex items-center justify-between gap-2 text-[11px]">
         <span className={isDark ? "text-white/60" : "text-gray-500"}>
-          {participantCount} / {capacity} people · {Math.max(0, capacity - participantCount)} spots left
+          {participantCount} / {capacity} people
         </span>
-        <span className="font-semibold">{event.womenOnly ? "Women only" : getEventPrice(event)}</span>
+        <span className="font-semibold">
+          {spotsLeft} {spotsLeft === 1 ? "spot" : "spots"} left
+        </span>
       </div>
 
       <div className="mt-3 flex gap-2">

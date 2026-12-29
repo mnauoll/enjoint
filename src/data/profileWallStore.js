@@ -131,7 +131,13 @@ function normalizeReactions(rawReactions) {
 function normalizeReply(raw, index = 0) {
   if (!raw || typeof raw !== "object") return null;
   const text = typeof raw.text === "string" ? raw.text.trim() : "";
-  if (!text) return null;
+  const photo =
+    typeof raw.photo === "string"
+      ? raw.photo.trim()
+      : typeof raw.image === "string"
+        ? raw.image.trim()
+        : "";
+  if (!text && !photo) return null;
   const authorName =
     (
       raw.authorName ||
@@ -156,6 +162,23 @@ function normalizeReply(raw, index = 0) {
             ? raw.author.photo.trim()
             : "";
 
+  const replyToId =
+    typeof raw.replyToId === "string" && raw.replyToId.trim()
+      ? raw.replyToId.trim()
+      : "";
+  const replyToAuthorName =
+    typeof raw.replyToAuthorName === "string"
+      ? raw.replyToAuthorName.trim()
+      : "";
+  const replyToAuthorKey =
+    raw.replyToAuthorKey || replyToAuthorName
+      ? getProfileUserKey(raw.replyToAuthorKey ?? replyToAuthorName)
+      : "";
+  const replyToAuthorAvatar =
+    typeof raw.replyToAuthorAvatar === "string"
+      ? raw.replyToAuthorAvatar.trim()
+      : "";
+
   return {
     id:
       typeof raw.id === "string" && raw.id.trim()
@@ -165,7 +188,13 @@ function normalizeReply(raw, index = 0) {
     authorName,
     authorAvatar,
     text,
+    photo,
     createdAt: normalizeIsoTimestamp(raw.createdAt),
+    reactions: normalizeReactions(raw.reactions),
+    replyToId,
+    replyToAuthorKey,
+    replyToAuthorName,
+    replyToAuthorAvatar,
   };
 }
 
@@ -318,10 +347,36 @@ export function addWallReply(
 ) {
   const current = getWallPosts(profileKey, seedPosts, storage);
   const text = typeof replyInput?.text === "string" ? replyInput.text.trim() : "";
-  if (!text || !postId) return { ok: false, posts: current, error: "" };
+  const photo = typeof replyInput?.photo === "string" ? replyInput.photo.trim() : "";
+  if ((!text && !photo) || !postId) return { ok: false, posts: current, error: "" };
 
   const targetIndex = current.findIndex((post) => post.id === postId);
   if (targetIndex === -1) return { ok: false, posts: current, error: "" };
+
+  const targetPost = current[targetIndex];
+  const requestedReplyToId =
+    typeof replyInput?.replyToId === "string" && replyInput.replyToId.trim()
+      ? replyInput.replyToId.trim()
+      : "";
+  const targetReply = requestedReplyToId
+    ? targetPost.replies.find((reply) => reply.id === requestedReplyToId) || null
+    : null;
+
+  const replyToAuthorName =
+    (typeof replyInput?.replyToAuthorName === "string" &&
+      replyInput.replyToAuthorName.trim()) ||
+    targetReply?.authorName ||
+    "";
+  const replyToAuthorKey =
+    replyInput?.replyToAuthorKey ||
+    targetReply?.authorKey ||
+    replyToAuthorName ||
+    "";
+  const replyToAuthorAvatar =
+    (typeof replyInput?.replyToAuthorAvatar === "string" &&
+      replyInput.replyToAuthorAvatar.trim()) ||
+    targetReply?.authorAvatar ||
+    "";
 
   const newReply = normalizeReply({
     id: replyInput?.id || generateId("wall-reply"),
@@ -329,7 +384,13 @@ export function addWallReply(
     authorName: replyInput?.authorName,
     authorAvatar: replyInput?.authorAvatar,
     text,
+    photo,
     createdAt: replyInput?.createdAt || new Date().toISOString(),
+    reactions: {},
+    replyToId: targetReply ? targetReply.id : requestedReplyToId,
+    replyToAuthorKey: replyToAuthorName ? replyToAuthorKey : "",
+    replyToAuthorName,
+    replyToAuthorAvatar: replyToAuthorName ? replyToAuthorAvatar : "",
   });
   if (!newReply) return { ok: false, posts: current, error: "" };
 
@@ -341,6 +402,24 @@ export function addWallReply(
   return persistPosts(profileKey, next, storage);
 }
 
+function applyReactionToggle(reactionsMap, normalizedEmoji, normalizedActor) {
+  const reactions = { ...reactionsMap };
+  const existing = Array.isArray(reactions[normalizedEmoji])
+    ? reactions[normalizedEmoji]
+    : [];
+  const hasReacted = existing.includes(normalizedActor);
+  const updatedActors = hasReacted
+    ? existing.filter((actor) => actor !== normalizedActor)
+    : [...existing, normalizedActor];
+
+  if (updatedActors.length > 0) {
+    reactions[normalizedEmoji] = updatedActors;
+  } else {
+    delete reactions[normalizedEmoji];
+  }
+  return reactions;
+}
+
 export function toggleWallReaction(
   profileKey,
   postId,
@@ -350,12 +429,7 @@ export function toggleWallReaction(
 ) {
   const current = getWallPosts(profileKey, seedPosts, storage);
   const normalizedEmoji = resolveWallReactionEmoji(emoji);
-  const normalizedActor =
-    typeof actorKey === "string"
-      ? actorKey.trim()
-      : actorKey && typeof actorKey === "object"
-        ? getProfileUserKey(actorKey)
-        : "";
+  const normalizedActor = normalizeActorKey(actorKey);
   if (!postId || !normalizedActor || !normalizedEmoji) {
     return { ok: false, posts: current, error: "" };
   }
@@ -363,24 +437,63 @@ export function toggleWallReaction(
   const targetIndex = current.findIndex((post) => post.id === postId);
   if (targetIndex === -1) return { ok: false, posts: current, error: "" };
 
-  const next = current.map((post, index) => {
-    if (index !== targetIndex) return post;
-    const reactions = { ...post.reactions };
-    const existing = Array.isArray(reactions[normalizedEmoji])
-      ? reactions[normalizedEmoji]
-      : [];
-    const hasReacted = existing.includes(normalizedActor);
-    const updatedActors = hasReacted
-      ? existing.filter((actor) => actor !== normalizedActor)
-      : [...existing, normalizedActor];
+  const next = current.map((post, index) =>
+    index === targetIndex
+      ? {
+          ...post,
+          reactions: applyReactionToggle(
+            post.reactions,
+            normalizedEmoji,
+            normalizedActor,
+          ),
+        }
+      : post,
+  );
 
-    if (updatedActors.length > 0) {
-      reactions[normalizedEmoji] = updatedActors;
-    } else {
-      delete reactions[normalizedEmoji];
-    }
-    return { ...post, reactions };
-  });
+  return persistPosts(profileKey, next, storage);
+}
+
+export function toggleWallReplyReaction(
+  profileKey,
+  postId,
+  replyId,
+  emoji,
+  actorKey,
+  { seedPosts = [], storage } = {},
+) {
+  const current = getWallPosts(profileKey, seedPosts, storage);
+  const normalizedEmoji = resolveWallReactionEmoji(emoji);
+  const normalizedActor = normalizeActorKey(actorKey);
+  if (!postId || !replyId || !normalizedActor || !normalizedEmoji) {
+    return { ok: false, posts: current, error: "" };
+  }
+
+  const postIndex = current.findIndex((post) => post.id === postId);
+  if (postIndex === -1) return { ok: false, posts: current, error: "" };
+
+  const targetPost = current[postIndex];
+  const replyIndex = targetPost.replies.findIndex((reply) => reply.id === replyId);
+  if (replyIndex === -1) return { ok: false, posts: current, error: "" };
+
+  const next = current.map((post, pIdx) =>
+    pIdx === postIndex
+      ? {
+          ...post,
+          replies: post.replies.map((reply, rIdx) =>
+            rIdx === replyIndex
+              ? {
+                  ...reply,
+                  reactions: applyReactionToggle(
+                    reply.reactions,
+                    normalizedEmoji,
+                    normalizedActor,
+                  ),
+                }
+              : reply,
+          ),
+        }
+      : post,
+  );
 
   return persistPosts(profileKey, next, storage);
 }

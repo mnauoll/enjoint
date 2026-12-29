@@ -3,51 +3,14 @@ import { MapContainer, TileLayer, Marker, Pane, useMap, useMapEvents } from 'rea
 import L from 'leaflet';
 import { renderToString } from 'react-dom/server';
 import { POZNAN_CENTER } from '../data/demoEvents';
+import { getEventCategoryIcon } from '../data/eventTypes';
 import EventPreviewCard from './events/EventPreviewCard';
-import {
-  Activity,
-  Camera,
-  CarFront,
-  Coffee,
-  Compass,
-  Flame,
-  Mountain,
-  Music,
-  ShoppingBag,
-  Smile,
-  Utensils,
-  Wine,
-} from 'lucide-react';
 
 const API_KEY = import.meta.env.VITE_STADIA_API_KEY || process.env.REACT_APP_STADIA_API_KEY || '';
 
-// Сопоставление категорий с иконками Figma
-const iconMap = {
-  'Food & Drinks': Utensils,
-  Nightlife: Wine,
-  'Outdoor & Active': Mountain,
-  Sightseeing: Camera,
-  Entertainment: Music,
-  Shopping: ShoppingBag,
-  Wellness: Activity,
-  Social: Coffee,
-  Rideshare: CarFront,
-  Other: Smile,
-  coffee: Coffee,
-  drink: Wine,
-  music: Music,
-  party: Flame,
-  photo: Camera,
-  food: Utensils,
-  shopping: ShoppingBag,
-  travel: Compass,
-  sport: Activity,
-  other: Smile,
-};
-
 // Создание круглого маркера в стиле Figma (#FF7FC0)
-const createCustomIcon = (type = 'coffee', isDark) => {
-  const IconComponent = iconMap[type] || Coffee;
+const createCustomIcon = (type = 'Other', isDark) => {
+  const IconComponent = getEventCategoryIcon(type);
   
   const iconHtml = renderToString(
     <div className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all shadow-md hover:scale-110 cursor-pointer ${

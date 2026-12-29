@@ -17,7 +17,8 @@ const filled = { fill: "currentColor", stroke: "none" };
 export const DEFAULT_STAMP_ICON_ID = "icon-park-outline-coconut-tree";
 
 /**
- * All 56 stamp icons from Figma page `80:2849` in exact Figma grid order.
+ * Stamp icons catalog starting with all 56 icons from Figma page `80:2849` in exact Figma grid order,
+ * followed by additional community and event-themed icons.
  * Every icon uses `viewBox="0 0 24 24"` and inherits `currentColor`.
  */
 export const STAMP_ICONS = [
@@ -618,7 +619,7 @@ export const STAMP_ICONS = [
     ],
   },
 
-  // Row 6 (55..56)
+  // Row 6 (55..65)
   {
     id: "icon-park-outline-frog",
     label: "Frog",
@@ -644,14 +645,7 @@ export const STAMP_ICONS = [
       c(14, 10.6, 0.75, filled),
     ],
   },
-];
-
-/**
- * Extra icons used by Figma demo stamps (coffee, clover, music) and legacy aliases.
- * Kept separate from the 56-item picker grid so the picker matches Figma's 56 frames.
- */
-const EXTRA_STAMP_ICONS = {
-  coffee: {
+  {
     id: "coffee",
     label: "Coffee",
     elements: [
@@ -662,7 +656,7 @@ const EXTRA_STAMP_ICONS = {
       l(13, 6.2, 13, 8.2),
     ],
   },
-  clover: {
+  {
     id: "clover",
     label: "Clover",
     elements: [
@@ -671,7 +665,7 @@ const EXTRA_STAMP_ICONS = {
       c(14.8, 13.8, 3.2),
     ],
   },
-  music: {
+  {
     id: "music",
     label: "Music",
     elements: [
@@ -680,7 +674,296 @@ const EXTRA_STAMP_ICONS = {
       c(16, 15.5, 2.2),
     ],
   },
-};
+  {
+    id: "icon-park-outline-heart",
+    label: "Heart",
+    elements: [
+      p("M12 20.2C12 20.2 4 15.2 4 9.5C4 6.7 6.2 4.5 9 4.5C10.7 4.5 12 5.4 12 6.8C12 5.4 13.3 4.5 15 4.5C17.8 4.5 20 6.7 20 9.5C20 15.2 12 20.2 12 20.2Z"),
+    ],
+  },
+  {
+    id: "icon-park-outline-sparkles",
+    label: "Sparkles",
+    elements: [
+      p("M11 4L12.6 8.9L17.5 10.5L12.6 12.1L11 17L9.4 12.1L4.5 10.5L9.4 8.9L11 4Z"),
+      p("M18 14.5L18.8 17.2L21.5 18L18.8 18.8L18 21.5L17.2 18.8L14.5 18L17.2 17.2L18 14.5Z"),
+    ],
+  },
+  {
+    id: "icon-park-outline-star",
+    label: "Star",
+    elements: [
+      p("M12 3.8L14.5 9L20.2 9.8L16.1 13.8L17.1 19.5L12 16.8L6.9 19.5L7.9 13.8L3.8 9.8L9.5 9L12 3.8Z"),
+    ],
+  },
+  {
+    id: "icon-park-outline-moon",
+    label: "Moon",
+    elements: [
+      p("M19.5 14.8C18.3 15.3 17 15.6 15.6 15.6C10.8 15.6 6.9 11.7 6.9 6.9C6.9 5.7 7.2 4.6 7.6 3.5C5.1 4.8 3.5 7.4 3.5 10.5C3.5 15.2 7.3 19 12 19C15.4 19 18.3 17.3 19.5 14.8Z"),
+    ],
+  },
+  {
+    id: "icon-park-outline-rainbow",
+    label: "Rainbow",
+    elements: [
+      p("M3.5 17C3.5 12.3 7.3 8.5 12 8.5C16.7 8.5 20.5 12.3 20.5 17"),
+      p("M6.5 17C6.5 14 9 11.5 12 11.5C15 11.5 17.5 14 17.5 17"),
+      p("M9.5 17C9.5 15.6 10.6 14.5 12 14.5C13.4 14.5 14.5 15.6 14.5 17"),
+    ],
+  },
+  {
+    id: "icon-park-outline-rocket",
+    label: "Rocket",
+    elements: [
+      p("M14.5 4.2C17.2 4.2 19.8 4.2 19.8 4.2C19.8 4.2 19.8 6.8 19.8 9.5C19.8 13.2 16.5 16.5 13.5 18L6 10.5C7.5 7.5 10.8 4.2 14.5 4.2Z"),
+      c(15, 9, 1.4),
+      p("M8.2 12.8L4.5 13.5L5.8 16.2"),
+      p("M11.2 15.8L10.5 19.5L7.8 18.2"),
+      l(5.5, 18.5, 3.8, 20.2),
+    ],
+  },
+
+  // Row 7 (66..76)
+  {
+    id: "icon-park-outline-headphones",
+    label: "Headphones",
+    elements: [
+      p("M4.5 14V12C4.5 7.9 7.9 4.5 12 4.5C16.1 4.5 19.5 7.9 19.5 12V14"),
+      rect(3.5, 13.5, 3.5, 5.5, { rx: 1.5 }),
+      rect(17, 13.5, 3.5, 5.5, { rx: 1.5 }),
+    ],
+  },
+  {
+    id: "icon-park-outline-vinyl",
+    label: "Vinyl Record",
+    elements: [
+      c(12, 12, 8.2),
+      c(12, 12, 2.8),
+      c(12, 12, 0.8, filled),
+      p("M7.5 8.5C8.5 7.3 10 6.6 11.6 6.5"),
+      p("M16.5 15.5C15.5 16.7 14 17.4 12.4 17.5"),
+    ],
+  },
+  {
+    id: "icon-park-outline-microphone",
+    label: "Microphone",
+    elements: [
+      rect(9, 3.5, 6, 10, { rx: 3 }),
+      p("M6 11.5C6 14.8 8.7 17.5 12 17.5C15.3 17.5 18 14.8 18 11.5"),
+      l(12, 17.5, 12, 20.5),
+      l(8.5, 20.5, 15.5, 20.5),
+    ],
+  },
+  {
+    id: "icon-park-outline-guitar",
+    label: "Guitar",
+    elements: [
+      p("M16.5 3.8L20.2 7.5L18.2 9.5L14.5 5.8L16.5 3.8Z"),
+      l(16.2, 7.8, 12.5, 11.5),
+      p("M11.5 10.5C9.5 9.8 7.5 10.5 6.8 12.2C5.2 12.5 4 14 4 16C4 18.5 5.5 20 8 20C10 20 11.5 18.8 11.8 17.2C13.5 16.5 14.2 14.5 13.5 12.5L11.5 10.5Z"),
+      c(8.8, 15.2, 1.3),
+    ],
+  },
+  {
+    id: "icon-park-outline-cocktail",
+    label: "Cocktail",
+    elements: [
+      p("M4.5 5.5H19.5L12 13.5L4.5 5.5Z"),
+      l(12, 13.5, 12, 19.8),
+      l(8, 19.8, 16, 19.8),
+      l(14.5, 8.8, 18.5, 3.5),
+      l(7.2, 8.5, 16.8, 8.5),
+    ],
+  },
+  {
+    id: "icon-park-outline-ice-cream",
+    label: "Ice Cream",
+    elements: [
+      p("M8.2 11.5L12 20.5L15.8 11.5"),
+      p("M7.5 11.5C6.4 11.5 5.5 10.6 5.5 9.5C5.5 8.6 6.1 7.8 7 7.6C7.2 5.3 9.3 3.5 12 3.5C14.7 3.5 16.8 5.3 17 7.6C17.9 7.8 18.5 8.6 18.5 9.5C18.5 10.6 17.6 11.5 16.5 11.5H7.5Z"),
+    ],
+  },
+  {
+    id: "icon-park-outline-cupcake",
+    label: "Cupcake",
+    elements: [
+      p("M6.5 13.5L8 19.8H16L17.5 13.5"),
+      p("M5.5 13.5C4.4 13.5 3.8 12.5 4.2 11.5C4.6 10.6 5.5 10.2 6.2 10.2C6.4 8.2 8.2 6.8 10.2 7C10.8 5.8 11.5 5.2 12 4.2C12.8 5.2 13.4 6 13.8 7C15.8 6.8 17.6 8.2 17.8 10.2C18.5 10.2 19.4 10.6 19.8 11.5C20.2 12.5 19.6 13.5 18.5 13.5H5.5Z"),
+      l(10.5, 15.5, 10.8, 18),
+      l(13.5, 15.5, 13.2, 18),
+    ],
+  },
+  {
+    id: "icon-park-outline-cherry",
+    label: "Cherry",
+    elements: [
+      c(8, 16.8, 3.2),
+      c(16, 16.8, 3.2),
+      p("M8.5 13.6C9.2 9.8 11.5 6.8 14.5 4.5"),
+      p("M15.8 13.6C15.5 10.2 14.8 7.2 14.5 4.5"),
+      p("M14.5 4.5C16.5 4 18.5 4.8 19.2 6.2C17.4 6.8 15.6 6.2 14.5 4.5Z"),
+    ],
+  },
+  {
+    id: "icon-park-outline-strawberry",
+    label: "Strawberry",
+    elements: [
+      p("M12 20.5C8.5 20.5 5.5 15.5 5.5 11.2C5.5 8.8 7.4 7.5 10 7.5H14C16.6 7.5 18.5 8.8 18.5 11.2C18.5 15.5 15.5 20.5 12 20.5Z"),
+      p("M8.5 5.2L12 7.5L15.5 5.2"),
+      l(12, 4, 12, 7.5),
+      c(9.8, 11.5, 0.65, filled),
+      c(14.2, 11.5, 0.65, filled),
+      c(12, 14.2, 0.65, filled),
+      c(10.5, 16.8, 0.65, filled),
+      c(13.5, 16.8, 0.65, filled),
+    ],
+  },
+  {
+    id: "icon-park-outline-mushroom",
+    label: "Mushroom",
+    elements: [
+      p("M4 12.5C4 7.8 7.6 4.5 12 4.5C16.4 4.5 20 7.8 20 12.5H4Z"),
+      p("M9.5 12.5V17.8C9.5 19.2 10.6 20.2 12 20.2C13.4 20.2 14.5 19.2 14.5 17.8V12.5"),
+      c(9, 8.8, 1.1, filled),
+      c(14.5, 8.2, 0.9, filled),
+      c(15.8, 10.6, 0.7, filled),
+    ],
+  },
+  {
+    id: "icon-park-outline-cactus",
+    label: "Cactus",
+    elements: [
+      p("M9.5 19.5V8C9.5 6.6 10.6 5.5 12 5.5C13.4 5.5 14.5 6.6 14.5 8V19.5"),
+      p("M9.5 14H7.2C6 14 5 13 5 11.8V9.5"),
+      p("M14.5 12.5H16.8C18 12.5 19 11.5 19 10.3V7.8"),
+      l(6.5, 19.5, 17.5, 19.5),
+    ],
+  },
+
+  // Row 8 (77..88)
+  {
+    id: "icon-park-outline-butterfly",
+    label: "Butterfly",
+    elements: [
+      l(12, 6.5, 12, 18.5),
+      p("M12 9.5C9.5 5.8 4.2 5.2 3.8 8.8C3.5 11.4 6.2 13 9.2 13C6.5 13.8 5.2 16.5 6.8 18.2C8.4 19.8 11 18.2 12 15.5"),
+      p("M12 9.5C14.5 5.8 19.8 5.2 20.2 8.8C20.5 11.4 17.8 13 14.8 13C17.5 13.8 18.8 16.5 17.2 18.2C15.6 19.8 13 18.2 12 15.5"),
+      p("M10.5 4.8L12 6.8L13.5 4.8"),
+    ],
+  },
+  {
+    id: "icon-park-outline-dog",
+    label: "Dog",
+    elements: [
+      p("M7 9.5C7 7.2 9.2 5.8 12 5.8C14.8 5.8 17 7.2 17 9.5V15C17 17.8 14.8 19.8 12 19.8C9.2 19.8 7 17.8 7 15V9.5Z"),
+      p("M7.2 8.2L4.2 10.5C3.5 12.2 4.2 14.5 6 14.8L7 13.5"),
+      p("M16.8 8.2L19.8 10.5C20.5 12.2 19.8 14.5 18 14.8L17 13.5"),
+      c(9.8, 11.8, 0.85, filled),
+      c(14.2, 11.8, 0.85, filled),
+      e(12, 14.8, 1.3, 0.95, filled),
+      p("M10.5 17C11.3 17.6 12.7 17.6 13.5 17"),
+    ],
+  },
+  {
+    id: "icon-park-outline-bird",
+    label: "Bird",
+    elements: [
+      p("M16.5 8.5C16.5 6.3 14.7 4.5 12.5 4.5C10.5 4.5 8.9 5.9 8.6 7.8L4 14.5H9.5C10.2 16.8 12.2 18.2 14.8 18.2C17.8 18.2 19.5 15.8 19.5 12.8C19.5 10.8 18.2 9.2 16.5 8.5Z"),
+      p("M16.5 7.2L19.8 6.5L17.8 9"),
+      c(13.5, 7.5, 0.75, filled),
+      l(11.5, 18.2, 10.8, 20.5),
+      l(14.5, 18.2, 14.5, 20.5),
+    ],
+  },
+  {
+    id: "icon-park-outline-whale",
+    label: "Whale",
+    elements: [
+      p("M3.8 14.8C3.8 10.5 7.2 7.8 11.8 7.8C15.2 7.8 17.2 9.8 17.8 12.8C19 12.4 20.2 11.2 20.8 9.8C21 12.4 19.8 15 17.5 16.2C15.8 17.1 13.5 17.5 10.5 17.5H5.5C4.5 17.5 3.8 16.4 3.8 14.8Z"),
+      c(8, 12.2, 0.8, filled),
+      p("M10.5 7.8C10.5 5.8 9.5 4.5 8.2 4.2"),
+      p("M10.5 7.8C11.2 5.8 12.5 4.8 13.8 4.8"),
+    ],
+  },
+  {
+    id: "icon-park-outline-bicycle",
+    label: "Bicycle",
+    elements: [
+      c(6.5, 15.8, 3.2),
+      c(17.5, 15.8, 3.2),
+      p("M6.5 15.8L10.2 9.8H15.2L12 15.8H6.5Z"),
+      p("M17.5 15.8L14.6 7.5H12.5"),
+      l(8.8, 7.5, 11.4, 7.5),
+      l(10.2, 9.8, 9.6, 7.5),
+    ],
+  },
+  {
+    id: "icon-park-outline-skateboard",
+    label: "Skateboard",
+    elements: [
+      p("M3.5 11.5C4.5 13 6 13.5 8 13.5H16C18 13.5 19.5 13 20.5 11.5"),
+      c(7.5, 16.5, 1.6),
+      c(16.5, 16.5, 1.6),
+    ],
+  },
+  {
+    id: "icon-park-outline-basketball",
+    label: "Basketball",
+    elements: [
+      c(12, 12, 8.2),
+      l(3.8, 12, 20.2, 12),
+      l(12, 3.8, 12, 20.2),
+      p("M6.2 6.2C8.5 8.5 8.5 15.5 6.2 17.8"),
+      p("M17.8 6.2C15.5 8.5 15.5 15.5 17.8 17.8"),
+    ],
+  },
+  {
+    id: "icon-park-outline-mountain",
+    label: "Mountain",
+    elements: [
+      p("M3 19L9.8 6.5L14.2 14.5L16.8 10.2L21 19H3Z"),
+      p("M7.5 10.8L9.8 12.2L12 10.6"),
+    ],
+  },
+  {
+    id: "icon-park-outline-compass",
+    label: "Compass",
+    elements: [
+      c(12, 12, 8.2),
+      p("M15.8 8.2L13.6 13.6L8.2 15.8L10.4 10.4L15.8 8.2Z"),
+      c(12, 12, 0.8, filled),
+    ],
+  },
+  {
+    id: "icon-park-outline-ticket",
+    label: "Ticket",
+    elements: [
+      p("M4 7.5C4 6.7 4.7 6 5.5 6H18.5C19.3 6 20 6.7 20 7.5V10C18.6 10 17.5 10.9 17.5 12C17.5 13.1 18.6 14 20 14V16.5C20 17.3 19.3 18 18.5 18H5.5C4.7 18 4 17.3 4 16.5V14C5.4 14 6.5 13.1 6.5 12C6.5 10.9 5.4 10 4 10V7.5Z"),
+      l(10, 8.5, 10, 10),
+      l(10, 14, 10, 15.5),
+    ],
+  },
+  {
+    id: "icon-park-outline-palette",
+    label: "Palette",
+    elements: [
+      p("M12 4C7.6 4 4 7.4 4 11.8C4 16.2 7.6 19.8 11.8 19.8C13.2 19.8 14.2 18.8 14.2 17.6C14.2 16.9 13.9 16.3 13.6 15.8C13.3 15.3 13.6 14.5 14.4 14.5H16.2C18.4 14.5 20 12.9 20 10.6C20 6.8 16.4 4 12 4Z"),
+      c(8.2, 10.5, 1, filled),
+      c(11.2, 7.8, 1, filled),
+      c(15, 8.5, 1, filled),
+      c(8.5, 14.5, 1, filled),
+    ],
+  },
+  {
+    id: "icon-park-outline-book-open",
+    label: "Book",
+    elements: [
+      p("M12 6.8C10.2 5.5 7.5 5.2 4.2 5.8V18.2C7.5 17.6 10.2 17.9 12 19.2C13.8 17.9 16.5 17.6 19.8 18.2V5.8C16.5 5.2 13.8 5.5 12 6.8Z"),
+      l(12, 6.8, 12, 19.2),
+    ],
+  },
+];
 
 const ICON_BY_ID = new Map(STAMP_ICONS.map((icon) => [icon.id, icon]));
 
@@ -700,6 +983,11 @@ const ALIAS_TO_ID = {
   diamond: "icon-park-outline-diamond",
   cat: "icon-park-outline-cat",
   pizza: "fluent-food-pizza-24-filled",
+  heart: "icon-park-outline-heart",
+  sparkles: "icon-park-outline-sparkles",
+  star: "icon-park-outline-star",
+  moon: "icon-park-outline-moon",
+  rocket: "icon-park-outline-rocket",
 };
 
 export function hasStampIcon(iconId) {
@@ -707,7 +995,6 @@ export function hasStampIcon(iconId) {
   const key = iconId.trim();
   return (
     ICON_BY_ID.has(key) ||
-    Object.prototype.hasOwnProperty.call(EXTRA_STAMP_ICONS, key) ||
     Object.prototype.hasOwnProperty.call(ALIAS_TO_ID, key)
   );
 }
@@ -716,7 +1003,6 @@ export function resolveStampIconId(iconId, fallback = DEFAULT_STAMP_ICON_ID) {
   if (typeof iconId === "string") {
     const key = iconId.trim();
     if (ICON_BY_ID.has(key)) return key;
-    if (Object.prototype.hasOwnProperty.call(EXTRA_STAMP_ICONS, key)) return key;
     if (Object.prototype.hasOwnProperty.call(ALIAS_TO_ID, key)) {
       return ALIAS_TO_ID[key];
     }
@@ -728,7 +1014,6 @@ export function getStampIcon(iconId) {
   const resolved = resolveStampIconId(iconId, DEFAULT_STAMP_ICON_ID);
   return (
     ICON_BY_ID.get(resolved) ||
-    EXTRA_STAMP_ICONS[resolved] ||
     ICON_BY_ID.get(DEFAULT_STAMP_ICON_ID)
   );
 }

@@ -12,9 +12,18 @@ import {
   X,
 } from 'lucide-react';
 import { EVENT_TYPES } from '../data/eventTypes';
+import { LgbtFriendlyHelpIcon } from './events/EventAudienceBadge';
+import {
+  EVENT_COMMENTS_MAX_LENGTH,
+  EVENT_DESCRIPTION_MAX_LENGTH,
+  getEventAudienceLabel,
+  getEventCategoryLabel,
+  getNextExclusiveAudience,
+} from './events/eventUtils';
+import ImageCropDialog from './events/ImageCropDialog';
+import { StylishTextarea } from './ui/StylishScroll';
 
 const STEPS = ['Basics', 'Date & time', 'Location', 'People', 'Review'];
-const MAX_EVENT_PHOTO_BYTES = 1024 * 1024;
 const ALLOWED_EVENT_PHOTO_TYPES = new Set([
   'image/jpeg',
   'image/png',
@@ -31,6 +40,7 @@ const EMPTY_EVENT_FORM = {
   people: '',
   type: '',
   womenOnly: false,
+  lgbtFriendly: false,
   comments: '',
   photo: null,
 };
@@ -75,9 +85,6 @@ function formatEventDate(date) {
 function getEventPhotoValidationError(file) {
   if (!ALLOWED_EVENT_PHOTO_TYPES.has(file.type)) {
     return 'Choose a JPEG, PNG, WebP, or GIF image.';
-  }
-  if (file.size > MAX_EVENT_PHOTO_BYTES) {
-    return 'Event photos must be 1 MiB or smaller.';
   }
   return '';
 }
@@ -177,7 +184,7 @@ function SelectField({ id, label, value, onChange, options, isDark, required = f
       const spaceAbove = rect.top - gap - viewportPadding;
       const openAbove = spaceBelow < 160 && spaceAbove > spaceBelow;
       const availableHeight = Math.max(0, openAbove ? spaceAbove : spaceBelow);
-      const maxHeight = Math.min(220, availableHeight);
+      const maxHeight = Math.min(260, availableHeight);
 
       setMenuPosition({
         left: rect.left,
@@ -269,7 +276,7 @@ function SelectField({ id, label, value, onChange, options, isDark, required = f
           }}
           type="button"
         >
-          <span>{value || 'Select a type'}</span>
+          <span>{value || 'Select a category'}</span>
         </button>
         <ChevronDown
           aria-hidden="true"
@@ -505,6 +512,7 @@ export default function CreateEventModal({
   const [locationMode, setLocationMode] = useState('choose');
   const [formData, setFormData] = useState(() => ({ ...EMPTY_EVENT_FORM }));
   const [photoName, setPhotoName] = useState('');
+  const [cropDraft, setCropDraft] = useState(null);
   const [createdEvent, setCreatedEvent] = useState(null);
   const [picker, setPicker] = useState(null);
   const [calendarMonth, setCalendarMonth] = useState(() => {
@@ -527,6 +535,7 @@ export default function CreateEventModal({
     setLocationMode('choose');
     setFormData({ ...EMPTY_EVENT_FORM });
     setPhotoName('');
+    setCropDraft(null);
     setCreatedEvent(null);
     setPicker(null);
     setFocusedField('');
@@ -542,19 +551,28 @@ export default function CreateEventModal({
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
-        if (picker) setPicker(null);
+        if (cropDraft) setCropDraft(null);
+        else if (picker) setPicker(null);
         else handleClose();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleClose, isOpen, picker]);
+  }, [cropDraft, handleClose, isOpen, picker]);
 
   if (!isOpen) return null;
 
   const handleChange = (field, value) => {
     setFormData((previous) => ({ ...previous, [field]: value }));
+    setValidationError('');
+  };
+
+  const handleAudienceToggle = (field) => {
+    setFormData((previous) => ({
+      ...previous,
+      ...getNextExclusiveAudience(previous, field),
+    }));
     setValidationError('');
   };
 
@@ -578,7 +596,12 @@ export default function CreateEventModal({
   };
 
   const validateStep = () => {
-    if (step === 1 && !formData.title.trim()) return 'Enter an event name to continue.';
+    if (step === 1) {
+      if (!formData.title.trim()) return 'Enter an event name to continue.';
+      if (formData.description.length > EVENT_DESCRIPTION_MAX_LENGTH) {
+        return `Description should have at most ${EVENT_DESCRIPTION_MAX_LENGTH} characters.`;
+      }
+    }
     const eventDate = parseEventDate(formData.date);
     if (step === 2 && (!eventDate || !formData.time)) {
       return 'Select both a date and time to continue.';
@@ -604,7 +627,15 @@ export default function CreateEventModal({
       if (!Number.isInteger(participantLimit) || participantLimit < 1) {
         return 'Enter a whole number of at least 1 for the participant limit.';
       }
-      if (!formData.type) return 'Choose an event type to continue.';
+      if (!formData.type) return 'Choose an event category to continue.';
+    }
+    if (step === 5) {
+      if (formData.description.length > EVENT_DESCRIPTION_MAX_LENGTH) {
+        return `Description should have at most ${EVENT_DESCRIPTION_MAX_LENGTH} characters.`;
+      }
+      if (formData.comments.length > EVENT_COMMENTS_MAX_LENGTH) {
+        return `Comments should have at most ${EVENT_COMMENTS_MAX_LENGTH} characters.`;
+      }
     }
     return '';
   };
@@ -646,25 +677,20 @@ export default function CreateEventModal({
         coordinates = [latitude, longitude];
       }
 
-      const photoError = formData.photo
-        ? getEventPhotoValidationError(formData.photo)
-        : '';
-      if (photoError) {
-        setValidationError(photoError);
-        return;
-      }
-
-      const photo = formData.photo
-        ? await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => {
-              if (typeof reader.result === 'string') resolve(reader.result);
-              else reject(new Error('The selected event photo could not be read.'));
-            };
-            reader.onerror = () => reject(new Error('The selected event photo could not be read.'));
-            reader.readAsDataURL(formData.photo);
-          })
-        : null;
+      const photo =
+        typeof formData.photo === 'string'
+          ? formData.photo
+          : formData.photo
+            ? await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                  if (typeof reader.result === 'string') resolve(reader.result);
+                  else reject(new Error('The selected event photo could not be read.'));
+                };
+                reader.onerror = () => reject(new Error('The selected event photo could not be read.'));
+                reader.readAsDataURL(formData.photo);
+              })
+            : null;
       const eventPayload = {
         title: formData.title.trim(),
         description: formData.description.trim() || null,
@@ -682,6 +708,7 @@ export default function CreateEventModal({
         lng: coordinates[1],
         people: Number(formData.people),
         womenOnly: formData.womenOnly,
+        lgbtFriendly: !formData.womenOnly && formData.lgbtFriendly,
       };
 
       const createdEvent = await onCreatedEvent(eventPayload);
@@ -764,6 +791,21 @@ export default function CreateEventModal({
   const monthName = new Intl.DateTimeFormat('en', { month: 'long' }).format(calendarMonth);
   const timeHours = Array.from({ length: 12 }, (_, index) => String(index + 1));
   const timeMinutes = Array.from({ length: 60 }, (_, index) => String(index).padStart(2, '0'));
+  const descriptionLength = formData.description.length;
+  const isDescriptionOverLimit = descriptionLength > EVENT_DESCRIPTION_MAX_LENGTH;
+  const isDescriptionNearLimit =
+    !isDescriptionOverLimit && descriptionLength >= EVENT_DESCRIPTION_MAX_LENGTH * 0.9;
+  const commentsLength = formData.comments.length;
+  const isCommentsOverLimit = commentsLength > EVENT_COMMENTS_MAX_LENGTH;
+  const isCommentsNearLimit =
+    !isCommentsOverLimit && commentsLength >= EVENT_COMMENTS_MAX_LENGTH * 0.9;
+  const activeStepLengthError =
+    step === 1 && isDescriptionOverLimit
+      ? `Description should have at most ${EVENT_DESCRIPTION_MAX_LENGTH} characters.`
+      : step === 5 && isCommentsOverLimit
+        ? `Comments should have at most ${EVENT_COMMENTS_MAX_LENGTH} characters.`
+        : '';
+  const displayedError = validationError || activeStepLengthError;
 
   return createPortal(
     <div className="fixed inset-0 flex items-center justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-[3px]" style={overlayStyle}>
@@ -801,7 +843,7 @@ export default function CreateEventModal({
               {createdEvent?.address || createdEvent?.city}
             </p>
             <p className="pt-1 text-[11px] text-[#858991] dark:text-white/45">
-              {createdEvent?.people} · {createdEvent?.womenOnly ? 'Women only' : 'Open to everyone'}
+              {getEventCategoryLabel(createdEvent)} · {createdEvent?.people} · {getEventAudienceLabel(createdEvent)}
             </p>
           </div>
           <div className="mt-5">
@@ -936,15 +978,58 @@ export default function CreateEventModal({
                   value={formData.title}
                 />
                 <div>
-                  <label
-                    className={LABEL_CLASS}
-                    htmlFor="event-description"
-                    style={{ display: 'block', margin: '0 0 3px', color: isDark ? '#a6abb4' : '#686b73', fontSize: 'clamp(10px, .58vw, 11px)', lineHeight: 1.35 }}
+                  <div
+                    className="mb-[3px] flex items-center justify-between gap-2"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      margin: '0 0 3px',
+                    }}
                   >
-                    Description · Optional
-                  </label>
-                  <textarea
-                    className="min-h-20 w-full resize-y rounded-xl border border-transparent bg-[#f1f3f5] px-4 py-2.5 text-xs text-[#262626] outline-none transition placeholder:text-[#858991] focus:border-[#ff7fc0] focus:ring-2 focus:ring-[#ff7fc0]/20 dark:bg-[#202630] dark:text-white dark:placeholder:text-white/45"
+                    <label
+                      className={LABEL_CLASS}
+                      htmlFor="event-description"
+                      style={{
+                        display: 'block',
+                        margin: 0,
+                        color: isDark ? '#a6abb4' : '#686b73',
+                        fontSize: 'clamp(10px, .58vw, 11px)',
+                        lineHeight: 1.35,
+                      }}
+                    >
+                      Description · Optional
+                    </label>
+                    <span
+                      className="tabular-nums"
+                      id="event-description-count"
+                      style={{
+                        color: isDescriptionOverLimit
+                          ? isDark
+                            ? '#fca5a5'
+                            : '#dc2626'
+                          : isDescriptionNearLimit
+                            ? isDark
+                              ? '#fbbf24'
+                              : '#d97706'
+                            : isDark
+                              ? 'rgba(255,255,255,.45)'
+                              : '#858991',
+                        fontSize: 'clamp(10px, .55vw, 10.5px)',
+                        fontWeight: isDescriptionOverLimit ? 600 : 400,
+                        lineHeight: 1.35,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {descriptionLength} / {EVENT_DESCRIPTION_MAX_LENGTH}
+                    </span>
+                  </div>
+                  <StylishTextarea
+                    aria-describedby="event-description-count"
+                    aria-invalid={isDescriptionOverLimit}
+                    autoGrow
+                    className="min-h-20 w-full resize-none rounded-xl border border-transparent bg-[#f1f3f5] px-4 py-2.5 text-xs text-[#262626] outline-none transition placeholder:text-[#858991] focus:border-[#ff7fc0] focus:ring-2 focus:ring-[#ff7fc0]/20 dark:bg-[#202630] dark:text-white dark:placeholder:text-white/45"
                     id="event-description"
                     onChange={(event) => handleChange('description', event.target.value)}
                     onFocus={() => setFocusedField('description')}
@@ -955,14 +1040,23 @@ export default function CreateEventModal({
                       display: 'block',
                       width: '100%',
                       minHeight: 'clamp(64px, 4.24vw, 80px)',
+                      maxHeight: 'clamp(160px, calc(100dvh - 400px), 480px)',
                       padding: 'clamp(8px, .53vw, 10px) clamp(12px, .85vw, 16px)',
-                      border: `1px solid ${isDark ? '#ffffff12' : '#e8e9ec'}`,
+                      border: `1px solid ${
+                        isDescriptionOverLimit
+                          ? isDark
+                            ? '#f87171'
+                            : '#ef4444'
+                          : isDark
+                            ? '#ffffff12'
+                            : '#e8e9ec'
+                      }`,
                       borderRadius: 12,
                       backgroundColor: isDark ? '#202630' : '#f1f3f5',
                       color: isDark ? '#ffffff' : '#262626',
                       fontSize: 'clamp(11px, .64vw, 12px)',
                       lineHeight: 1.45,
-                      resize: 'vertical',
+                      resize: 'none',
                     }}
                     value={formData.description}
                   />
@@ -1003,20 +1097,53 @@ export default function CreateEventModal({
                       id="event-photo"
                       onChange={(event) => {
                         const file = event.target.files?.[0];
+                        event.target.value = '';
                         if (!file) return;
                         const photoError = getEventPhotoValidationError(file);
                         if (photoError) {
                           setValidationError(photoError);
-                          event.target.value = '';
                           return;
                         }
-                        setPhotoName(file.name);
-                        handleChange('photo', file);
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setValidationError('');
+                            setCropDraft({ src: reader.result, name: file.name });
+                          }
+                        };
+                        reader.onerror = () => setValidationError('The selected event photo could not be read.');
+                        reader.readAsDataURL(file);
                       }}
                       style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap', border: 0 }}
                       type="file"
                     />
                   </label>
+                  {typeof formData.photo === 'string' && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                      <img
+                        alt="Event preview"
+                        className="h-14 w-24 shrink-0 rounded-lg object-cover"
+                        src={formData.photo}
+                      />
+                      <button
+                        className="h-7 rounded-full border border-[#d6d8dd] px-3 text-[11px] font-medium text-[#333] transition hover:border-[#ff7fc0] dark:border-white/20 dark:text-white"
+                        onClick={() => setCropDraft({ src: formData.photo, name: photoName || 'Event photo' })}
+                        type="button"
+                      >
+                        Adjust crop
+                      </button>
+                      <button
+                        className="h-7 rounded-full border border-[#d6d8dd] px-3 text-[11px] font-medium text-[#e65a9c] transition hover:border-[#ff7fc0] dark:border-white/20"
+                        onClick={() => {
+                          setPhotoName('');
+                          handleChange('photo', null);
+                        }}
+                        type="button"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
                 </div>
               </>
             )}
@@ -1169,60 +1296,162 @@ export default function CreateEventModal({
                 />
                 <SelectField
                   id="event-type"
-                  label="Type of Event · Required"
+                  label="Event category · Required"
                   isDark={isDark}
                   onChange={(value) => handleChange('type', value)}
                   options={EVENT_TYPES}
                   required
                   value={formData.type}
                 />
-                <button
-                  aria-checked={formData.womenOnly}
-                  aria-label="Women only"
-                  className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
-                    formData.womenOnly
-                      ? 'border-[#e65a9c] bg-[#fce8f2] dark:border-[#ff7fc0] dark:bg-[#382a35]'
-                      : 'border-[#e8e9ec] bg-[#f7f8f9] hover:border-[#ff7fc0] dark:border-white/15 dark:bg-[#202630]'
-                  }`}
-                  onClick={() => handleChange('womenOnly', !formData.womenOnly)}
-                  role="switch"
-                  type="button"
-                >
-                  <span className="min-w-0">
-                    <span className="block text-xs font-medium text-[#262626] dark:text-white">
-                      Women only
-                    </span>
-                    <span className="mt-0.5 block text-[10px] text-[#777] dark:text-white/55">
-                      {formData.womenOnly ? 'Visible only to women' : 'Optional audience setting'}
-                    </span>
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                      formData.womenOnly ? 'bg-[#e65a9c]' : 'bg-[#b8bbc2] dark:bg-[#4a515b]'
-                    }`}
-                  >
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`size-5 rounded-full bg-white shadow transition-transform ${
-                        formData.womenOnly ? 'translate-x-5' : 'translate-x-0'
+                      className={LABEL_CLASS}
+                      style={{
+                        color: isDark ? '#a6abb4' : '#686b73',
+                        fontSize: 'clamp(10px, .58vw, 11px)',
+                        lineHeight: 1.35,
+                      }}
+                    >
+                      Target audience · {getEventAudienceLabel(formData)}
+                    </span>
+                    <span className="text-[10px] text-[#858991] dark:text-white/45">
+                      Choose at most one
+                    </span>
+                  </div>
+                  <button
+                    aria-checked={formData.womenOnly}
+                    aria-label="Women only"
+                    className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
+                      formData.womenOnly
+                        ? 'border-[#e65a9c] bg-[#fce8f2] dark:border-[#ff7fc0] dark:bg-[#382a35]'
+                        : 'border-[#e8e9ec] bg-[#f7f8f9] hover:border-[#ff7fc0] dark:border-white/15 dark:bg-[#202630]'
+                    }`}
+                    onClick={() => handleAudienceToggle('womenOnly')}
+                    role="switch"
+                    type="button"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-xs font-medium text-[#262626] dark:text-white">
+                        Women only
+                      </span>
+                      <span className="mt-0.5 block text-[10px] text-[#777] dark:text-white/55">
+                        {formData.womenOnly ? 'Visible only to women' : 'Optional audience setting'}
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                        formData.womenOnly ? 'bg-[#e65a9c]' : 'bg-[#b8bbc2] dark:bg-[#4a515b]'
                       }`}
-                    />
-                  </span>
-                </button>
+                    >
+                      <span
+                        className={`size-5 rounded-full bg-white shadow transition-transform ${
+                          formData.womenOnly ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </span>
+                  </button>
+
+                  <div
+                    className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
+                      formData.lgbtFriendly
+                        ? 'border-[#c084fc] bg-[linear-gradient(90deg,#fff0f7,#f6eeff,#eef8ff)] dark:border-[#c084fc] dark:bg-[linear-gradient(90deg,rgba(255,101,172,0.16),rgba(168,85,247,0.2),rgba(56,189,248,0.14))]'
+                        : 'border-[#e8e9ec] bg-[#f7f8f9] hover:border-[#ff7fc0] dark:border-white/15 dark:bg-[#202630]'
+                    }`}
+                    onClick={() => handleAudienceToggle('lgbtFriendly')}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-medium text-[#262626] dark:text-white">
+                          LGBT-friendly
+                        </span>
+                        <LgbtFriendlyHelpIcon isDark={isDark} size={14} />
+                      </div>
+                      <span className="mt-0.5 block text-[10px] text-[#777] dark:text-white/55">
+                        {formData.lgbtFriendly
+                          ? 'Welcoming space for all genders & identities'
+                          : 'Optional audience setting'}
+                      </span>
+                    </div>
+                    <button
+                      aria-checked={formData.lgbtFriendly}
+                      aria-label="LGBT-friendly"
+                      className={`flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors ${
+                        formData.lgbtFriendly ? 'bg-[#a855f7]' : 'bg-[#b8bbc2] dark:bg-[#4a515b]'
+                      }`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleAudienceToggle('lgbtFriendly');
+                      }}
+                      role="switch"
+                      type="button"
+                    >
+                      <span
+                        className={`size-5 rounded-full bg-white shadow transition-transform ${
+                          formData.lgbtFriendly ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
               </>
             )}
 
             {step === 5 && (
               <div>
-                <label
-                  className={LABEL_CLASS}
-                  htmlFor="event-comments"
-                  style={{ display: 'block', margin: '0 0 3px', color: isDark ? '#a6abb4' : '#686b73', fontSize: 'clamp(10px, .58vw, 11px)', lineHeight: 1.35 }}
+                <div
+                  className="mb-[3px] flex items-center justify-between gap-2"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    margin: '0 0 3px',
+                  }}
                 >
-                  Any Comments · Optional
-                </label>
-                <textarea
-                  className="min-h-24 w-full resize-y rounded-xl border border-transparent bg-[#f1f3f5] px-4 py-3 text-xs leading-5 text-[#262626] outline-none transition placeholder:text-[#858991] focus:border-[#ff7fc0] focus:ring-2 focus:ring-[#ff7fc0]/20 dark:bg-[#202630] dark:text-white dark:placeholder:text-white/45"
+                  <label
+                    className={LABEL_CLASS}
+                    htmlFor="event-comments"
+                    style={{
+                      display: 'block',
+                      margin: 0,
+                      color: isDark ? '#a6abb4' : '#686b73',
+                      fontSize: 'clamp(10px, .58vw, 11px)',
+                      lineHeight: 1.35,
+                    }}
+                  >
+                    Any Comments · Optional
+                  </label>
+                  <span
+                    className="tabular-nums"
+                    id="event-comments-count"
+                    style={{
+                      color: isCommentsOverLimit
+                        ? isDark
+                          ? '#fca5a5'
+                          : '#dc2626'
+                        : isCommentsNearLimit
+                          ? isDark
+                            ? '#fbbf24'
+                            : '#d97706'
+                          : isDark
+                            ? 'rgba(255,255,255,.45)'
+                            : '#858991',
+                      fontSize: 'clamp(10px, .55vw, 10.5px)',
+                      fontWeight: isCommentsOverLimit ? 600 : 400,
+                      lineHeight: 1.35,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {commentsLength} / {EVENT_COMMENTS_MAX_LENGTH}
+                  </span>
+                </div>
+                <StylishTextarea
+                  aria-describedby="event-comments-count"
+                  aria-invalid={isCommentsOverLimit}
+                  autoGrow
+                  className="min-h-24 w-full resize-none rounded-xl border border-transparent bg-[#f1f3f5] px-4 py-3 text-xs leading-5 text-[#262626] outline-none transition placeholder:text-[#858991] focus:border-[#ff7fc0] focus:ring-2 focus:ring-[#ff7fc0]/20 dark:bg-[#202630] dark:text-white dark:placeholder:text-white/45"
                   id="event-comments"
                   onChange={(event) => handleChange('comments', event.target.value)}
                   onFocus={() => setFocusedField('comments')}
@@ -1233,14 +1462,23 @@ export default function CreateEventModal({
                     display: 'block',
                     width: '100%',
                     minHeight: 'clamp(64px, 5.1vw, 96px)',
+                    maxHeight: 'clamp(180px, calc(100dvh - 280px), 540px)',
                     padding: 'clamp(8px, .64vw, 12px) clamp(12px, .85vw, 16px)',
-                    border: `1px solid ${isDark ? '#ffffff12' : '#e8e9ec'}`,
+                    border: `1px solid ${
+                      isCommentsOverLimit
+                        ? isDark
+                          ? '#f87171'
+                          : '#ef4444'
+                        : isDark
+                          ? '#ffffff12'
+                          : '#e8e9ec'
+                    }`,
                     borderRadius: 12,
                     backgroundColor: isDark ? '#202630' : '#f1f3f5',
                     color: isDark ? '#ffffff' : '#262626',
                     fontSize: 'clamp(11px, .64vw, 12px)',
                     lineHeight: 1.6,
-                    resize: 'vertical',
+                    resize: 'none',
                   }}
                   value={formData.comments}
                 />
@@ -1248,9 +1486,9 @@ export default function CreateEventModal({
             )}
           </div>
 
-          {validationError && (
+          {displayedError && (
             <p aria-live="polite" className="mt-3 text-xs text-red-600 dark:text-red-300">
-              {validationError}
+              {displayedError}
             </p>
           )}
           <div
@@ -1531,6 +1769,19 @@ export default function CreateEventModal({
             </section>
           )}
         </div>
+      )}
+      {cropDraft && (
+        <ImageCropDialog
+          isDark={isDark}
+          onCancel={() => setCropDraft(null)}
+          onConfirm={(dataUrl) => {
+            setPhotoName(cropDraft.name);
+            handleChange('photo', dataUrl);
+            setCropDraft(null);
+          }}
+          src={cropDraft.src}
+          title="Adjust event photo"
+        />
       )}
     </div>,
     document.body,

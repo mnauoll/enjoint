@@ -13,10 +13,12 @@ import {
 } from "lucide-react";
 import AppHeader from "../components/AppHeader";
 import InterestIcon from "../components/InterestIcon";
+import ImageCropDialog from "../components/events/ImageCropDialog";
 import BannerChooserModal from "../components/settings/BannerChooserModal";
 import CanvasColorPickerModal from "../components/settings/CanvasColorPickerModal";
 import ProfileAppearanceCard from "../components/settings/ProfileAppearanceCard";
 import ProfilePreviewCard from "../components/settings/ProfilePreviewCard";
+import { StylishTextarea } from "../components/ui/StylishScroll";
 import { apiRequest } from "../api";
 import {
   INTERESTS,
@@ -72,9 +74,8 @@ function SettingsDialog({ title, children, isDark, onClose, labelledBy }) {
       role="dialog"
     >
       <section
-        className={`w-full max-w-md rounded-2xl border p-5 shadow-2xl ${
-          isDark ? "border-[#29313b] bg-[#11161d] text-white" : "border-gray-200 bg-white text-[#262626]"
-        }`}
+        className={`w-full max-w-md rounded-2xl border p-5 shadow-2xl ${isDark ? "border-[#29313b] bg-[#11161d] text-white" : "border-gray-200 bg-white text-[#262626]"
+          }`}
       >
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold" id={labelledBy}>{title}</h2>
@@ -99,11 +100,10 @@ function getAppearanceFromUser(user) {
 function SettingsPanel({ title, children, isDark, className = "" }) {
   return (
     <section
-      className={`rounded-3xl border p-5 sm:p-6 ${
-        isDark
+      className={`rounded-3xl border p-5 sm:p-6 ${isDark
           ? "border-[#242333] bg-[#111118]"
           : "border-[#ECEEF2] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.03)]"
-      } ${className}`}
+        } ${className}`}
     >
       <h2 className="font-rubik text-[18px] font-bold sm:text-[20px]">{title}</h2>
       {children}
@@ -116,9 +116,8 @@ function TextField({ label, value, onChange, isDark, type = "text", hint, ...inp
     <label className="grid min-w-0 gap-1.5 text-[10px] font-medium">
       {label}
       <input
-        className={`h-10 w-full rounded-full border px-3 text-xs outline-none transition focus:border-[#ff7fc0] ${
-          isDark ? "border-[#303843] bg-[#1b222c] text-white" : "border-gray-200 bg-gray-100 text-[#262626]"
-        }`}
+        className={`h-10 w-full rounded-full border px-3 text-xs outline-none transition focus:border-[#ff7fc0] ${isDark ? "border-[#303843] bg-[#1b222c] text-white" : "border-gray-200 bg-gray-100 text-[#262626]"
+          }`}
         onChange={(event) => onChange(event.target.value)}
         type={type}
         value={value}
@@ -221,9 +220,8 @@ export default function SettingsPage({
   const isProfile = activeSection === "profile";
   const isAccount = activeSection === "account";
   const mutedText = isDark ? "text-[#aeb5c0]" : "text-gray-500";
-  const inputClass = `h-10 w-full rounded-full border px-3 text-xs outline-none focus:border-[#ff7fc0] ${
-    isDark ? "border-[#303843] bg-[#1b222c] text-white" : "border-gray-200 bg-gray-100 text-[#262626]"
-  }`;
+  const inputClass = `h-10 w-full rounded-full border px-3 text-xs outline-none focus:border-[#ff7fc0] ${isDark ? "border-[#303843] bg-[#1b222c] text-white" : "border-gray-200 bg-gray-100 text-[#262626]"
+    }`;
 
   const updateProfile = (field, value) => {
     setProfile((current) => ({ ...current, [field]: value }));
@@ -321,8 +319,8 @@ export default function SettingsPage({
       setError("Enter a username between 1 and 80 characters.");
       return;
     }
-    if (!Number.isInteger(age) || age < 1) {
-      setError("Enter a valid age.");
+    if (!Number.isInteger(age) || age < 18 || age > 120) {
+      setError("You must be at least 18 years old.");
       return;
     }
     if (!bio || bio.length > 1000) {
@@ -445,6 +443,8 @@ export default function SettingsPage({
     setStatus("Changes discarded.");
   };
 
+  const [photoToCrop, setPhotoToCrop] = useState(null);
+
   const handlePhotoChange = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -452,20 +452,16 @@ export default function SettingsPage({
       setError("Choose an image file.");
       return;
     }
-    if (file.size > 1024 * 1024) {
-      setError("Profile photos must be 1 MB or smaller.");
-      return;
-    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        setProfilePhoto(reader.result);
+        setPhotoToCrop(reader.result);
         setError("");
-        setStatus("Photo selected. Save profile changes to keep it.");
       }
     };
     reader.onerror = () => setError("The selected photo could not be read.");
     reader.readAsDataURL(file);
+    event.target.value = "";
   };
 
   const handleCopyId = async () => {
@@ -571,9 +567,9 @@ export default function SettingsPage({
 
   const hasPreciseLocation = Boolean(
     preferences.locationEnabled &&
-      !preferences.isManualLocation &&
-      preferences.coords?.lat != null &&
-      preferences.coords?.lng != null,
+    !preferences.isManualLocation &&
+    preferences.coords?.lat != null &&
+    preferences.coords?.lng != null,
   );
 
   const persistLocation = async (nextLocation) => {
@@ -717,11 +713,10 @@ export default function SettingsPage({
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
               aria-selected={activeSection === id}
-              className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[10px] font-medium transition ${
-                activeSection === id
+              className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[10px] font-medium transition ${activeSection === id
                   ? "border-[#e65a9c] bg-[#fce8f2] text-[#ad316b] dark:bg-[#2e2030] dark:text-[#ff87c2]"
                   : "border-gray-300 hover:border-[#e65a9c] dark:border-[#343c47]"
-              }`}
+                }`}
               key={id}
               onClick={() => {
                 setActiveSection(id);
@@ -773,9 +768,25 @@ export default function SettingsPage({
                     Remove
                   </button>
                 </div>
+                {photoToCrop && (
+                  <ImageCropDialog
+                    aspect={1}
+                    isDark={isDark}
+                    onCancel={() => setPhotoToCrop(null)}
+                    onConfirm={(dataUrl) => {
+                      setProfilePhoto(dataUrl);
+                      setPhotoToCrop(null);
+                      setStatus("Photo selected. Save profile changes to keep it.");
+                    }}
+                    outputWidth={512}
+                    round
+                    src={photoToCrop}
+                    title="Adjust profile photo"
+                  />
+                )}
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <TextField isDark={isDark} label="Username" onChange={(value) => updateProfile("username", value)} value={profile.username} />
-                  <TextField isDark={isDark} label="Age" onChange={(value) => updateProfile("age", value)} type="number" value={profile.age} />
+                  <TextField isDark={isDark} label="Age" max={120} min={18} onChange={(value) => updateProfile("age", value)} type="number" value={profile.age} />
                 </div>
                 <div className="mt-4">
                   <p className="mb-2 text-[10px] font-medium">Gender</p>
@@ -783,11 +794,10 @@ export default function SettingsPage({
                     {["Woman", "Man", "Other"].map((gender) => (
                       <button
                         aria-pressed={profile.gender === gender}
-                        className={`flex h-8 items-center gap-1 rounded-full border px-3 text-[10px] transition ${
-                          profile.gender === gender
+                        className={`flex h-8 items-center gap-1 rounded-full border px-3 text-[10px] transition ${profile.gender === gender
                             ? "border-[#e65a9c] bg-[#fce8f2] text-[#ad316b] dark:bg-[#2e2030] dark:text-[#ff87c2]"
                             : "border-current/15 hover:border-[#ff7fc0]"
-                        }`}
+                          }`}
                         key={gender}
                         onClick={() => updateProfile("gender", gender)}
                         type="button"
@@ -800,8 +810,8 @@ export default function SettingsPage({
                 </div>
                 <label className="mt-4 grid gap-1.5 text-[10px] font-medium">
                   Bio / description
-                  <textarea
-                    className={`min-h-[76px] resize-y rounded-xl border p-3 text-xs outline-none focus:border-[#ff7fc0] ${
+                  <StylishTextarea
+                    className={`block min-h-[76px] w-full resize-y rounded-xl border p-3 text-xs outline-none focus:border-[#ff7fc0] ${
                       isDark ? "border-[#303843] bg-[#1b222c] text-white" : "border-gray-200 bg-gray-100 text-[#262626]"
                     }`}
                     onChange={(event) => updateProfile("description", event.target.value)}
@@ -818,13 +828,12 @@ export default function SettingsPage({
                     return (
                       <button
                         aria-pressed={selected}
-                        className={`flex h-10 cursor-pointer items-center gap-2.5 rounded-xl border px-3 text-left text-xs transition sm:h-11 ${
-                          selected
+                        className={`flex h-10 cursor-pointer items-center gap-2.5 rounded-xl border px-3 text-left text-xs transition sm:h-11 ${selected
                             ? "border-[#ff7fc0] bg-[#ff7fc0] font-semibold text-[#24141d] shadow-[0_2px_10px_rgba(255,127,192,0.28)]"
                             : isDark
                               ? "border-[#29313b] bg-[#1b222c] text-white hover:border-[#ff7fc0] hover:bg-[#222a36]"
                               : "border-[#e6e7ec] bg-[#f8f8fa] text-[#262626] hover:border-[#ff7fc0] hover:bg-[#fff6fb]"
-                        }`}
+                          }`}
                         key={id}
                         onClick={() => updateProfile(
                           "interests",
@@ -835,13 +844,12 @@ export default function SettingsPage({
                         type="button"
                       >
                         <span
-                          className={`flex size-[18px] shrink-0 items-center justify-center ${
-                            selected
+                          className={`flex size-[18px] shrink-0 items-center justify-center ${selected
                               ? "text-[#24141d]"
                               : isDark
                                 ? "text-[#ff7fc0]"
                                 : "text-[#d94d93]"
-                          }`}
+                            }`}
                         >
                           <InterestIcon height={17} id={id} width={17} />
                         </span>
@@ -851,11 +859,10 @@ export default function SettingsPage({
                   })}
                 </div>
                 <p
-                  className={`mt-3 flex items-center gap-1.5 text-[10px] font-medium ${
-                    profile.interests.length >= MIN_INTERESTS
+                  className={`mt-3 flex items-center gap-1.5 text-[10px] font-medium ${profile.interests.length >= MIN_INTERESTS
                       ? "text-[#328146] dark:text-emerald-400"
                       : "text-amber-600 dark:text-amber-400"
-                  }`}
+                    }`}
                 >
                   {profile.interests.length >= MIN_INTERESTS && (
                     <Check className="shrink-0" size={12} />
@@ -1106,11 +1113,10 @@ export default function SettingsPage({
                   {["light", "dark"].map((theme) => (
                     <button
                       aria-pressed={(preferences.theme || (isDark ? "dark" : "light")) === theme}
-                      className={`flex h-8 items-center gap-1 rounded-full border px-3 text-[10px] ${
-                        (preferences.theme || (isDark ? "dark" : "light")) === theme
+                      className={`flex h-8 items-center gap-1 rounded-full border px-3 text-[10px] ${(preferences.theme || (isDark ? "dark" : "light")) === theme
                           ? "border-[#e65a9c] bg-[#fce8f2] text-[#ad316b] dark:bg-[#2e2030] dark:text-[#ff87c2]"
                           : "border-current/15"
-                      }`}
+                        }`}
                       key={theme}
                       onClick={() => handleThemeChange(theme)}
                       type="button"

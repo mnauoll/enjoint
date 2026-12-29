@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { ApiError, apiRequest } from "./api";
+import {
+  saveFacebookProfile,
+  withFacebookProfile,
+} from "./data/profileStore";
 import { addNotification } from "./notifications";
 import App from "./App";
+import { AuthShell } from "./components/auth/AuthShell";
 import LoginPage from "./pages/LoginPage";
 import Register from "./pages/Register";
 
@@ -26,7 +31,7 @@ function AuthGate() {
     apiRequest("/auth/me", { token: initialToken })
       .then((currentUser) => {
         if (isActive) {
-          setUser(currentUser);
+          setUser(withFacebookProfile(currentUser));
           setView("app");
         }
       })
@@ -54,7 +59,11 @@ function AuthGate() {
   const startSession = (authResponse) => {
     window.sessionStorage.setItem(ACCESS_TOKEN_KEY, authResponse.access_token);
     setAccessToken(authResponse.access_token);
-    setUser(authResponse.user);
+    const nextUser = withFacebookProfile(authResponse.user);
+    if (nextUser?.facebookHandle) {
+      saveFacebookProfile(nextUser, nextUser);
+    }
+    setUser(nextUser);
     setAuthNotice("");
     setView("app");
   };
@@ -80,64 +89,60 @@ function AuthGate() {
     setView("login");
   };
 
-  if (view === "checking") {
+  if (view === "app") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#fff] font-rubik text-ink dark:bg-[#05070a] dark:text-white">
-        Checking your session...
-      </main>
-    );
-  }
-
-  if (view === "error") {
-    return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#fff] px-6 font-rubik text-ink dark:bg-[#05070a] dark:text-white">
-        <p role="alert" className="text-center">
-          Could not check your session: {restoreError}
-        </p>
-        <button
-          type="button"
-          className="rounded-full bg-brand-pink px-5 py-3 text-white"
-          onClick={() => {
-            setRestoreError("");
-            setView("checking");
-            setRetryCount((count) => count + 1);
-          }}
-        >
-          Retry
-        </button>
-      </main>
-    );
-  }
-
-  if (view === "register") {
-    return (
-      <Register
-        onRegistered={handleRegistered}
-        onShowLogin={() => setView("login")}
-      />
-    );
-  }
-
-  if (view === "login") {
-    return (
-      <LoginPage
-        notice={authNotice}
-        onLogin={handleLoggedIn}
-        onShowRegister={() => {
-          setAuthNotice("");
-          setView("register");
-        }}
+      <App
+        accessToken={accessToken}
+        onSessionEnded={handleSessionEnded}
+        onUserUpdated={setUser}
+        user={user}
       />
     );
   }
 
   return (
-    <App
-      accessToken={accessToken}
-      onSessionEnded={handleSessionEnded}
-      onUserUpdated={setUser}
-      user={user}
-    />
+    <AuthShell>
+      {view === "checking" && (
+        <div className="relative z-10">Checking your session...</div>
+      )}
+
+      {view === "error" && (
+        <div className="relative z-10 flex flex-col items-center justify-center gap-4 px-6">
+          <p role="alert" className="text-center">
+            Could not check your session: {restoreError}
+          </p>
+          <button
+            type="button"
+            className="rounded-full bg-brand-pink px-5 py-3 text-white"
+            onClick={() => {
+              setRestoreError("");
+              setView("checking");
+              setRetryCount((count) => count + 1);
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {view === "register" && (
+        <Register
+          onRegistered={handleRegistered}
+          onShowLogin={() => setView("login")}
+        />
+      )}
+
+      {view === "login" && (
+        <LoginPage
+          notice={authNotice}
+          onLogin={handleLoggedIn}
+          onShowRegister={() => {
+            setAuthNotice("");
+            setView("register");
+          }}
+        />
+      )}
+    </AuthShell>
   );
 }
 

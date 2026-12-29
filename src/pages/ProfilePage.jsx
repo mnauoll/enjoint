@@ -89,7 +89,7 @@ export default function ProfilePage({
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[368px] overflow-hidden sm:h-[432px] lg:h-[496px]"
+        className="pointer-events-none absolute inset-x-0 top-16 h-[240px] overflow-hidden sm:h-[280px] lg:h-[320px]"
       >
         <img
           alt=""
@@ -101,16 +101,16 @@ export default function ProfilePage({
           }}
           src={bannerUrl}
         />
-        <div className="absolute inset-0 bg-black/25 dark:bg-black/35" />
+        <div className="absolute inset-0 dark:bg-black/15" />
         <div
-          className="absolute inset-x-0 bottom-0 h-[72%]"
+          className="absolute inset-x-0 bottom-0 h-12 sm:h-14 lg:h-16"
           style={{
-            background: `linear-gradient(180deg, transparent 0%, ${canvasColor} 95%, ${canvasColor} 100%)`,
+            background: `linear-gradient(180deg, transparent 0%, ${canvasColor} 100%)`,
           }}
         />
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-[1128px] px-4 pt-[176px] pb-11 sm:px-6 sm:pt-[224px] lg:px-8 lg:pt-[260px]">
+      <div className="relative z-10 mx-auto w-full max-w-[1128px] px-4 pt-[228px] pb-11 sm:px-6 sm:pt-[268px] lg:px-8 lg:pt-[308px]">
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,928fr)_minmax(272px,452fr)] lg:gap-x-[22px] lg:gap-y-5">
           {/* Identity card */}
           <div className="min-w-0 lg:h-full">

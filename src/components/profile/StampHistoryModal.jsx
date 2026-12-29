@@ -1,17 +1,23 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { StylishScrollbarTrack } from "../ui/StylishScroll";
+import { useStylishScroll } from "../ui/useStylishScroll";
 import StampArtwork from "./StampArtwork";
 
 export default function StampHistoryModal({
   isOpen,
   isOwnProfile = true,
+  ownKey = "",
   receivedStamps = [],
   hasPersonalStamp = false,
   onClose,
   onOpenCreateStamp,
+  onRemoveStamp,
   onGiverClick,
 }) {
+  const scroll = useStylishScroll({ watch: `${isOpen}-${receivedStamps.length}` });
+
   useEffect(() => {
     if (!isOpen) return undefined;
     const handleKeyDown = (event) => {
@@ -69,16 +75,37 @@ export default function StampHistoryModal({
           </button>
         </div>
 
-        <div className="mt-4 flex-1 overflow-y-auto pr-1">
+        <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
+          <div
+            ref={scroll.setScrollerRef}
+            onScroll={scroll.updateScrollState}
+            className="no-scrollbar flex-1 overflow-y-auto pr-3"
+          >
           {receivedStamps.length > 0 ? (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {receivedStamps.map((stamp) => {
                 const attribution = `by @${stamp.giverHandle}`;
+                const canRemoveThisStamp =
+                  !isOwnProfile &&
+                  Boolean(onRemoveStamp) &&
+                  Boolean(ownKey) &&
+                  stamp.giverKey === ownKey;
                 return (
                   <li
-                    className="flex min-h-[140px] flex-col items-center justify-center rounded-xl border border-[#EFEFF4] bg-[#FAFAFC] px-3 py-4 text-center dark:border-[#322C42] dark:bg-[#1E1A2A]"
+                    className="relative flex min-h-[140px] flex-col items-center justify-center rounded-xl border border-[#EFEFF4] bg-[#FAFAFC] px-3 py-4 text-center dark:border-[#322C42] dark:bg-[#1E1A2A]"
                     key={stamp.id}
                   >
+                    {canRemoveThisStamp && (
+                      <button
+                        aria-label="Remove your stamp"
+                        className="absolute top-2 right-2 inline-flex size-6 cursor-pointer items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#6B7280] transition hover:border-[#E11D48]/35 hover:bg-[#FFF1F2] hover:text-[#BE123C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-[#3A344D] dark:bg-[#14121D] dark:text-[#9CA3AF] dark:hover:border-[#FB7185]/40 dark:hover:bg-[#2A131C] dark:hover:text-[#FDA4AF]"
+                        onClick={onRemoveStamp}
+                        title="Remove your stamp"
+                        type="button"
+                      >
+                        <X aria-hidden="true" className="size-3" strokeWidth={2.3} />
+                      </button>
+                    )}
                     <StampArtwork design={stamp.design} size={86} />
                     {onGiverClick ? (
                       <button
@@ -113,6 +140,11 @@ export default function StampHistoryModal({
               </p>
             </div>
           )}
+          </div>
+          <StylishScrollbarTrack
+            scroll={scroll}
+            className="absolute top-1 right-0.5 bottom-1"
+          />
         </div>
 
         <div className="mt-5 flex flex-col gap-3 rounded-xl border border-[#F5D0E6] bg-[#FFF5FA] px-[18px] py-[15px] sm:flex-row sm:items-center sm:justify-between dark:border-[#3E2C4D] dark:bg-[#241B2E]">

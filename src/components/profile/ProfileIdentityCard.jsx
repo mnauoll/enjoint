@@ -1,8 +1,10 @@
 import { MapPinOff } from "lucide-react";
 import { getInterestLabel, normalizeInterests } from "../../data/interests";
 import {
+  getFacebookUrl,
   getInstagramUrl,
   getProfileHandle,
+  normalizeFacebookHandle,
   normalizeInstagramHandle,
 } from "../../data/profileStore";
 
@@ -34,6 +36,9 @@ export default function ProfileIdentityCard({
     member?.instagramHandle || customization?.instagramHandle || "";
   const cleanInstagram = normalizeInstagramHandle(rawInstagram);
   const instagramUrl = getInstagramUrl(cleanInstagram);
+  const rawFacebook = member?.facebookHandle || "";
+  const cleanFacebook = normalizeFacebookHandle(rawFacebook);
+  const facebookUrl = getFacebookUrl(cleanFacebook);
   const city = typeof member?.city === "string" ? member.city.trim() : "";
   const showLocation = Boolean(member?.showLocation);
   const isOnline =
@@ -43,7 +48,10 @@ export default function ProfileIdentityCard({
   const showPublicCity = showLocation && Boolean(city);
   const showHiddenLocationHint = isOwnProfile && !showLocation;
   const hasMetadata =
-    Boolean(cleanInstagram) || showPublicCity || showHiddenLocationHint;
+    Boolean(cleanInstagram) ||
+    Boolean(cleanFacebook) ||
+    showPublicCity ||
+    showHiddenLocationHint;
 
   return (
     <section
@@ -122,6 +130,21 @@ export default function ProfileIdentityCard({
                 ·
               </span>
               <span className="truncate">@{cleanInstagram}</span>
+            </a>
+          )}
+
+          {cleanFacebook && (
+            <a
+              className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 text-[11px] font-semibold text-[#18181B] transition hover:border-[#FF7FC0] hover:text-[#A12661] dark:border-[#2E2D3E] dark:bg-[#161620] dark:text-[#F3F4F6] dark:hover:border-[#FF7FC0] dark:hover:text-[#F9A8D4]"
+              href={facebookUrl}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              <span className="shrink-0">Facebook</span>
+              <span aria-hidden="true" className="shrink-0 text-[#9CA3AF] dark:text-[#6B7280]">
+                ·
+              </span>
+              <span className="truncate">{cleanFacebook}</span>
             </a>
           )}
 

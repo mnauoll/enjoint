@@ -109,14 +109,15 @@ const Step2Verification = ({ email, onSuccess }) => {
           </p>
 
           {/* 6 ячеек кода */}
-          <div className="mb-2.5 flex justify-center gap-2.5">
+          <div className="mb-2.5 flex justify-center gap-2">
             {code.map((digit, idx) => (
               <input
                 key={idx}
                 ref={(el) => (inputRefs.current[idx] = el)}
                 type="text"
+                inputMode="numeric"
                 maxLength={1}
-                className={`box-border size-[57px] rounded-[5px] border bg-[#f4f4f4] text-center text-[28px] font-medium text-ink outline-none transition-colors focus:border-brand-pink focus:bg-white dark:bg-dark-surface dark:focus:bg-dark-surface dark:text-white dark:border-white/[0.08] ${codeStatus === "error" ? "border-danger" : "border-[#e8e6ea]"}`}
+                className={`box-border size-[48px] rounded-xl border bg-[#f4f4f4] text-center text-[24px] font-medium text-ink outline-none transition-colors focus:border-brand-pink focus:bg-white sm:size-[50px] dark:bg-dark-surface dark:focus:bg-dark-surface dark:text-white dark:border-white/[0.08] ${codeStatus === "error" ? "border-danger" : "border-[#e8e6ea]"}`}
                 value={digit}
                 onChange={(e) => handleCodeChange(idx, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(idx, e)}
@@ -183,7 +184,7 @@ const Step2Verification = ({ email, onSuccess }) => {
         </div>
 
         {/* Кнопка снизу */}
-        <div className="absolute inset-x-0 bottom-10 flex h-[86px] flex-col items-center justify-start">
+        <div className="absolute inset-x-0 bottom-7 flex h-[78px] flex-col items-center justify-start">
           <PrimaryButton type="submit" disabled={isSubmitting}>
             {isSubmitting
               ? "VERIFYING..."
@@ -192,7 +193,7 @@ const Step2Verification = ({ email, onSuccess }) => {
                 : "Next"}
           </PrimaryButton>
 
-          <p className="mt-2 text-center text-[15px] font-normal text-ink dark:text-white">
+          <p className="mt-2 text-center text-[14px] font-normal text-ink dark:text-white">
             Didn't receive any code?
             <button
               type="button"

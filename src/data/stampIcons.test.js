@@ -67,12 +67,15 @@ const EXPECTED_56_SLUGS = [
 ];
 
 describe("stampIcons catalog", () => {
-  it("bundles all 56 Figma stamp icons in exact grid order with coconut tree as default", () => {
-    assert.equal(STAMP_ICONS.length, 56);
+  it("bundles all 56 original Figma stamp icons first plus extended icons with coconut tree as default", () => {
+    assert.ok(STAMP_ICONS.length > 56);
+    assert.equal(STAMP_ICONS.length, 88);
     assert.deepEqual(
-      STAMP_ICONS.map((icon) => icon.id),
+      STAMP_ICONS.slice(0, 56).map((icon) => icon.id),
       EXPECTED_56_SLUGS,
     );
+    const uniqueIds = new Set(STAMP_ICONS.map((icon) => icon.id));
+    assert.equal(uniqueIds.size, STAMP_ICONS.length);
     assert.equal(DEFAULT_STAMP_ICON_ID, "icon-park-outline-coconut-tree");
     assert.equal(
       STAMP_ICONS.find((icon) => icon.id === "icon-park-solid-high-heeled-shoes")?.label,

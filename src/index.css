@@ -21,6 +21,7 @@
     opacity: 0;
     transform: translateX(60px) scale(0.96);
   }
+
   to {
     opacity: 1;
     transform: translateX(0) scale(1);
@@ -32,13 +33,57 @@
     opacity: 0;
     transform: translateX(-60px) scale(0.96);
   }
+
   to {
     opacity: 1;
     transform: translateX(0) scale(1);
   }
 }
 
+@keyframes auth-perimeter-spin {
+  from {
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+
+  to {
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
+  }
+}
+
+@keyframes auth-orbit-axis-x {
+  0% {
+    transform: translate3d(56%, 0, 0);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  50% {
+    transform: translate3d(-56%, 0, 0);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  100% {
+    transform: translate3d(56%, 0, 0);
+  }
+}
+
+@keyframes auth-orbit-axis-y {
+  0% {
+    transform: translate3d(0, 56%, 0);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  50% {
+    transform: translate3d(0, -56%, 0);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  100% {
+    transform: translate3d(0, 56%, 0);
+  }
+}
+
 @layer base {
+
   *,
   *::before,
   *::after {
@@ -60,10 +105,16 @@
       Roboto,
       sans-serif;
   }
+
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
 }
 
 /* Корректная обработка браузерного автозаполнения (Autofill) для обеих тем */
 @layer utilities {
+
   /* Светлая тема */
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
@@ -96,4 +147,214 @@
   background-color: #ff7fc0 !important;
   color: #171717 !important;
   outline: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Stylish pink-to-orange pill scrollbar across the entire project */
+*:not(.no-scrollbar)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*:not(.no-scrollbar)::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*:not(.no-scrollbar)::-webkit-scrollbar-track {
+  background: rgba(255, 127, 192, 0.14);
+  border-radius: 999px;
+}
+
+.dark *:not(.no-scrollbar)::-webkit-scrollbar-track,
+html.dark::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+*:not(.no-scrollbar)::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #ff7fc0 0%, #ff813e 100%);
+  border-radius: 999px;
+}
+
+*:not(.no-scrollbar)::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  *:not(.no-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: #ff7fc0 rgba(255, 127, 192, 0.14);
+  }
+
+  .dark *:not(.no-scrollbar),
+  html.dark {
+    scrollbar-color: #ff7fc0 rgba(255, 255, 255, 0.1);
+  }
+}
+
+/* Circular corner-to-corner flowing edge colors for Auth views (balanced brightness, no harsh glow) */
+.auth-perimeter-mask {
+  -webkit-mask-image: radial-gradient(ellipse 56% 56% at 50% 50%,
+      transparent 21%,
+      rgba(0, 0, 0, 0.38) 58%,
+      #000000 100%);
+  mask-image: radial-gradient(ellipse 56% 56% at 50% 50%,
+      transparent 21%,
+      rgba(0, 0, 0, 0.38) 58%,
+      #000000 100%);
+}
+
+.auth-conic-ribbon {
+  left: 50%;
+  top: 50%;
+  width: 165vmax;
+  height: 165vmax;
+  background: conic-gradient(from 90deg at 50% 50%,
+      rgba(255, 129, 102, 0.19) 0deg,
+      rgba(255, 128, 142, 0.2) 45deg,
+      rgba(255, 127, 176, 0.23) 90deg,
+      rgba(255, 127, 192, 0.26) 135deg,
+      rgba(255, 127, 178, 0.155) 185deg,
+      rgba(255, 128, 134, 0.11) 230deg,
+      rgba(255, 129, 88, 0.17) 275deg,
+      rgba(255, 129, 62, 0.25) 315deg,
+      rgba(255, 129, 102, 0.19) 360deg);
+  animation: auth-perimeter-spin 16s linear infinite;
+  will-change: transform;
+}
+
+.dark .auth-conic-ribbon {
+  background: conic-gradient(from 90deg at 50% 50%,
+      rgba(255, 129, 98, 0.21) 0deg,
+      rgba(255, 128, 142, 0.23) 45deg,
+      rgba(255, 127, 176, 0.26) 90deg,
+      rgba(255, 127, 192, 0.3) 135deg,
+      rgba(255, 127, 175, 0.17) 185deg,
+      rgba(255, 128, 130, 0.12) 230deg,
+      rgba(255, 129, 84, 0.19) 275deg,
+      rgba(255, 129, 62, 0.32) 315deg,
+      rgba(255, 129, 98, 0.21) 360deg);
+}
+
+.auth-orbit-x {
+  animation: auth-orbit-axis-x 16s infinite;
+  will-change: transform;
+}
+
+.auth-orbit-y {
+  animation: auth-orbit-axis-y 16s infinite;
+  will-change: transform;
+}
+
+.auth-orb {
+  left: 50%;
+  top: 50%;
+  width: 86vw;
+  height: 86vh;
+  min-width: 540px;
+  min-height: 540px;
+  transform: translate3d(-50%, -50%, 0);
+}
+
+.auth-orb-orange {
+  background: radial-gradient(50% 50% at 50% 50%,
+      rgba(255, 129, 62, 0.26) 0%,
+      rgba(255, 129, 62, 0.17) 32%,
+      rgba(255, 129, 62, 0.08) 60%,
+      rgba(255, 129, 62, 0.022) 82%,
+      transparent 100%);
+}
+
+.dark .auth-orb-orange {
+  background: radial-gradient(50% 50% at 50% 50%,
+      rgba(255, 129, 62, 0.33) 0%,
+      rgba(255, 129, 62, 0.21) 32%,
+      rgba(255, 129, 62, 0.095) 60%,
+      rgba(255, 129, 62, 0.026) 82%,
+      transparent 100%);
+}
+
+.auth-orb-coral {
+  background: radial-gradient(50% 50% at 50% 50%,
+      rgba(255, 128, 134, 0.185) 0%,
+      rgba(255, 128, 134, 0.12) 32%,
+      rgba(255, 128, 134, 0.06) 60%,
+      rgba(255, 128, 134, 0.015) 82%,
+      transparent 100%);
+}
+
+.dark .auth-orb-coral {
+  background: radial-gradient(50% 50% at 50% 50%,
+      rgba(255, 128, 134, 0.21) 0%,
+      rgba(255, 128, 134, 0.135) 32%,
+      rgba(255, 128, 134, 0.065) 60%,
+      rgba(255, 128, 134, 0.018) 82%,
+      transparent 100%);
+}
+
+.auth-orb-pink {
+  background: radial-gradient(50% 50% at 50% 50%,
+      rgba(255, 127, 192, 0.29) 0%,
+      rgba(255, 127, 192, 0.19) 32%,
+      rgba(255, 127, 192, 0.09) 60%,
+      rgba(255, 127, 192, 0.022) 82%,
+      transparent 100%);
+}
+
+.dark .auth-orb-pink {
+  background: radial-gradient(50% 50% at 50% 50%,
+      rgba(255, 127, 192, 0.31) 0%,
+      rgba(255, 127, 192, 0.2) 32%,
+      rgba(255, 127, 192, 0.095) 60%,
+      rgba(255, 127, 192, 0.025) 82%,
+      transparent 100%);
+}
+
+.auth-orb-rose {
+  background: radial-gradient(50% 50% at 50% 50%,
+      rgba(255, 129, 110, 0.14) 0%,
+      rgba(255, 129, 110, 0.09) 32%,
+      rgba(255, 129, 110, 0.038) 60%,
+      transparent 100%);
+}
+
+.dark .auth-orb-rose {
+  background: radial-gradient(50% 50% at 50% 50%,
+      rgba(255, 129, 110, 0.16) 0%,
+      rgba(255, 129, 110, 0.1) 32%,
+      rgba(255, 129, 110, 0.04) 60%,
+      transparent 100%);
+}
+
+.auth-wave-canvas {
+  mix-blend-mode: normal;
+  opacity: 0.96;
+}
+
+.dark .auth-wave-canvas {
+  mix-blend-mode: normal;
+  opacity: 0.94;
+}
+
+.auth-center-vignette {
+  background: radial-gradient(ellipse 45% 45% at 50% 50%,
+      #ffffff 0%,
+      rgba(255, 255, 255, 0.76) 56%,
+      transparent 100%);
+}
+
+.dark .auth-center-vignette {
+  background: radial-gradient(ellipse 45% 45% at 50% 50%,
+      #05070a 0%,
+      rgba(5, 7, 10, 0.8) 56%,
+      transparent 100%);
 }

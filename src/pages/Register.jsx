@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { EnsureAuthShell } from "../components/auth/AuthShell";
+import { useAuthShell } from "../components/auth/authShellContext";
 import Step1Account from "../components/registration/steps/Step1Account";
 import Step2Verification from "../components/registration/steps/Step2Verification";
 import Step3Profile from "../components/registration/steps/Step3Profile";
@@ -8,6 +10,10 @@ import Step6Instagram from "../components/registration/steps/Step6Instagram";
 import Step7Location from "../components/registration/steps/Step7Location";
 import Step8Notifications from "../components/registration/steps/Step8Notifications";
 import { RegistrationHeader } from "../components/registration/RegistrationControls";
+import {
+  AUTH_CARD_CLASS,
+  AUTH_CARD_WIDE_CLASS,
+} from "../components/registration/RegistrationUI";
 import { apiRequest } from "../api";
 
 const initialFormState = {
@@ -23,6 +29,8 @@ const initialFormState = {
   interests: [],
   instagramConnected: false,
   instagramHandle: "",
+  facebookConnected: false,
+  facebookHandle: "",
   locationEnabled: true,
   isManualLocation: false,
   city: "",
@@ -30,21 +38,14 @@ const initialFormState = {
   pushEnabled: true,
 };
 
-const Register = ({ onRegistered, onShowLogin }) => {
+function RegisterContent({ onRegistered, onShowLogin }) {
   const totalSteps = 8;
   const [currentStep, setCurrentStep] = useState(1);
   const [slideDirection, setSlideDirection] = useState("next");
   const [registrationData, setRegistrationData] = useState(initialFormState);
   const [isRegistering, setIsRegistering] = useState(false);
   const [registrationError, setRegistrationError] = useState("");
-
-  const [isDark, setIsDark] = useState(() => {
-    return localStorage.getItem("theme") === "dark";
-  });
-
-  useEffect(() => {
-    localStorage.setItem("theme", isDark ? "dark" : "light");
-  }, [isDark]);
+  const { isDark, onToggleTheme } = useAuthShell();
 
   const handleNextStep = (stepData) => {
     if (stepData) {
@@ -87,6 +88,8 @@ const Register = ({ onRegistered, onShowLogin }) => {
           interests: finalData.interests,
           instagramHandle: finalData.instagramHandle,
           instagramConnected: finalData.instagramConnected,
+          facebookHandle: finalData.facebookHandle,
+          facebookConnected: finalData.facebookConnected,
           locationEnabled: finalData.locationEnabled,
           isManualLocation: finalData.isManualLocation,
           city: finalData.city,
@@ -96,7 +99,17 @@ const Register = ({ onRegistered, onShowLogin }) => {
         }),
       });
 
-      onRegistered(result);
+      onRegistered({
+        ...result,
+        user: {
+          ...result.user,
+          facebookHandle:
+            result.user?.facebookHandle || finalData.facebookHandle || "",
+          facebookConnected: Boolean(
+            result.user?.facebookConnected ?? finalData.facebookConnected,
+          ),
+        },
+      });
     } catch (error) {
       setRegistrationError(error.message);
     } finally {
@@ -105,23 +118,21 @@ const Register = ({ onRegistered, onShowLogin }) => {
   };
 
   return (
-    /* Навешиваем класс .dark на главный контейнер страницы */
-    <div
-      className={`relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden bg-[#fff] bg-[image:radial-gradient(circle_at_100%_0%,rgba(255,129,62,0.35)_0%,transparent_55%),radial-gradient(circle_at_0%_100%,rgba(255,127,192,0.4)_0%,transparent_55%)] font-rubik text-ink dark:bg-[#05070a] dark:bg-[image:linear-gradient(225deg,rgba(255,127,192,0.5)_0%,transparent_50%),linear-gradient(45deg,rgba(255,129,62,0.75)_0%,transparent_60%)] dark:text-white ${isDark ? "dark" : ""}`}
-    >
+    <>
       <RegistrationHeader
         currentStep={currentStep}
         totalSteps={totalSteps}
         onBack={handlePrevStep}
         onReset={handleResetToStep1}
         isDark={isDark}
-        onToggleTheme={() => setIsDark((prev) => !prev)}
+        onToggleTheme={onToggleTheme}
       />
 
       {/* Белая/Тёмная карточка шага */}
       <div
         key={currentStep}
-        className={`relative mt-5 box-border flex h-[min(640px,85vh)] w-[674px] max-w-[90vw] flex-col items-center justify-center rounded-3xl border-0 bg-white px-8 pb-[140px] pt-9 shadow-[0_10px_30px_rgba(0,0,0,0.05)] will-change-transform dark:border dark:border-white/[0.07] dark:bg-dark-card dark:shadow-[0_20px_40px_rgba(0,0,0,0.5)] ${slideDirection === "next" ? "animate-[card-slide-next_0.55s_cubic-bezier(0.16,1,0.3,1)_forwards]" : "animate-[card-slide-prev_0.55s_cubic-bezier(0.16,1,0.3,1)_forwards]"}`}
+        data-auth-card=""
+        className={`${currentStep === 5 ? AUTH_CARD_WIDE_CLASS : AUTH_CARD_CLASS} ${slideDirection === "next" ? "animate-[card-slide-next_0.55s_cubic-bezier(0.16,1,0.3,1)_forwards]" : "animate-[card-slide-prev_0.55s_cubic-bezier(0.16,1,0.3,1)_forwards]"}`}
       >
         {currentStep === 1 && (
           <Step1Account
@@ -183,9 +194,14 @@ const Register = ({ onRegistered, onShowLogin }) => {
           />
         )}
       </div>
-
-    </div>
+    </>
   );
-};
+}
+
+const Register = (props) => (
+  <EnsureAuthShell>
+    <RegisterContent {...props} />
+  </EnsureAuthShell>
+);
 
 export default Register;

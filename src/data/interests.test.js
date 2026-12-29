@@ -8,7 +8,7 @@ import {
 } from "./interests.js";
 
 describe("INTERESTS catalog", () => {
-  it("defines all 14 canonical interests with unique ids, labels, and SVG icon descriptors", () => {
+  it("defines all 26 canonical interests with unique ids, labels, and SVG icon descriptors", () => {
     const expectedEntries = [
       ["photography", "Photography"],
       ["shopping", "Shopping"],
@@ -24,16 +24,28 @@ describe("INTERESTS catalog", () => {
       ["music", "Music"],
       ["swimming", "Swimming"],
       ["traveling", "Traveling"],
+      ["dancing", "Dancing"],
+      ["hiking", "Hiking"],
+      ["reading", "Reading"],
+      ["movies", "Movies"],
+      ["coffee", "Coffee"],
+      ["cycling", "Cycling"],
+      ["boardgames", "Board games"],
+      ["fitness", "Fitness"],
+      ["pets", "Pets"],
+      ["fashion", "Fashion"],
+      ["theater", "Theater"],
+      ["nature", "Nature"],
     ];
 
-    assert.equal(INTERESTS.length, 14);
+    assert.equal(INTERESTS.length, 26);
     assert.deepEqual(
       INTERESTS.map(({ id, label }) => [id, label]),
       expectedEntries,
     );
 
     const uniqueIds = new Set(INTERESTS.map(({ id }) => id));
-    assert.equal(uniqueIds.size, 14);
+    assert.equal(uniqueIds.size, 26);
 
     for (const interest of INTERESTS) {
       assert.equal(typeof interest.icon?.viewBox, "string");

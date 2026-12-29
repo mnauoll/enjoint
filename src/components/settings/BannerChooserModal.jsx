@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Check, LoaderCircle, X } from "lucide-react";
-import { compressBannerFile } from "../../data/imageCompression";
+import { ArrowUp, Check, X } from "lucide-react";
+import { validateBannerFile, MAX_BANNER_DATA_URL_LENGTH } from "../../data/imageCompression";
+import ImageCropDialog from "../events/ImageCropDialog";
 import { PRESET_BANNERS } from "../../data/profilePresets";
 
 export default function BannerChooserModal({
@@ -11,12 +12,12 @@ export default function BannerChooserModal({
 }) {
   const fileInputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const [cropSource, setCropSource] = useState(null);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (event.key === "Escape" && !isProcessing) {
+      if (event.key === "Escape" && !cropSource) {
         onClose();
       }
     };
@@ -27,25 +28,20 @@ export default function BannerChooserModal({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isProcessing, onClose]);
+  }, [onClose, cropSource]);
 
-  const processFile = async (file) => {
-    if (!file || isProcessing) return;
+  const processFile = (file) => {
+    if (!file) return;
     setUploadError("");
-    setIsProcessing(true);
-    try {
-      const compressedDataUrl = await compressBannerFile(file);
-      onSelectBanner(compressedDataUrl);
-      onClose();
-    } catch (error) {
-      setUploadError(
-        error instanceof Error
-          ? error.message
-          : "This image could not be processed. Try another JPG or PNG.",
-      );
-    } finally {
-      setIsProcessing(false);
+    const validation = validateBannerFile(file);
+    if (!validation.valid) {
+      setUploadError(validation.error);
+      return;
     }
+    const reader = new FileReader();
+    reader.onload = () => setCropSource(String(reader.result));
+    reader.onerror = () => setUploadError("This image could not be read. Try another JPG or PNG.");
+    reader.readAsDataURL(file);
   };
 
   const handleInputChange = (event) => {
@@ -87,7 +83,7 @@ export default function BannerChooserModal({
       aria-modal="true"
       className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0F0F14]/55 p-4 backdrop-blur-[2px] dark:bg-black/72"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !isProcessing) {
+        if (event.target === event.currentTarget) {
           onClose();
         }
       }}
@@ -109,7 +105,6 @@ export default function BannerChooserModal({
           <button
             aria-label="Close banner chooser"
             className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#374151] transition hover:border-[#FF7FC0] hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-[#2E2D3D] dark:bg-[#1A1A24] dark:text-[#E5E7EB] dark:hover:border-[#FF7FC0] dark:hover:text-white"
-            disabled={isProcessing}
             onClick={onClose}
             type="button"
           >
@@ -135,22 +130,12 @@ export default function BannerChooserModal({
             JPG or PNG · up to 15 MB · recommended 1600 × 500 px
           </p>
           <button
-            className="mt-4 inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF7FC0] to-[#FF813E] px-6 text-[14px] font-semibold text-[#1A1A1A] shadow-sm transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] disabled:cursor-wait disabled:opacity-70"
-            disabled={isProcessing}
+            className="mt-4 inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF7FC0] to-[#FF813E] px-6 text-[14px] font-semibold text-[#1A1A1A] shadow-sm transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0]"
             onClick={() => fileInputRef.current?.click()}
             type="button"
           >
-            {isProcessing ? (
-              <>
-                <LoaderCircle className="animate-spin" size={16} />
-                <span>Optimizing image...</span>
-              </>
-            ) : (
-              <>
-                <ArrowUp size={15} strokeWidth={2.5} />
-                <span>Upload image</span>
-              </>
-            )}
+            <ArrowUp size={15} strokeWidth={2.5} />
+            <span>Upload image</span>
           </button>
           <input
             accept="image/jpeg,image/png,.jpg,.jpeg,.png"
@@ -180,7 +165,6 @@ export default function BannerChooserModal({
                 <button
                   aria-pressed={isSelected}
                   className="group flex cursor-pointer flex-col text-left focus-visible:outline-none"
-                  disabled={isProcessing}
                   key={preset.id}
                   onClick={() => {
                     onSelectBanner(preset.url);
@@ -221,7 +205,6 @@ export default function BannerChooserModal({
         <footer className="mt-6 flex flex-wrap items-center justify-between gap-3">
           <button
             className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full border border-[#E5E7EB] bg-white px-6 text-[14px] font-semibold text-[#18181B] transition hover:border-[#FF7FC0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FC0] dark:border-[#2E2D3E] dark:bg-[#161620] dark:text-[#F3F4F6] dark:hover:border-[#FF7FC0]"
-            disabled={isProcessing}
             onClick={onClose}
             type="button"
           >
@@ -232,6 +215,21 @@ export default function BannerChooserModal({
           </p>
         </footer>
       </section>
+      {cropSource && (
+        <ImageCropDialog
+          aspect={1600 / 500}
+          maxChars={MAX_BANNER_DATA_URL_LENGTH}
+          onCancel={() => setCropSource(null)}
+          onConfirm={(dataUrl) => {
+            onSelectBanner(dataUrl);
+            setCropSource(null);
+            onClose();
+          }}
+          outputWidth={1280}
+          src={cropSource}
+          title="Adjust profile banner"
+        />
+      )}
     </div>,
     document.body,
   );

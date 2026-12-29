@@ -12,6 +12,7 @@ import {
   getEventParticipantCount,
   getEventSchedule,
   isEventVisibleToGender,
+  saveStoredEventAudience,
 } from "./components/events/eventUtils";
 import { apiRequest } from "./api";
 import { addNotification } from "./notifications";
@@ -96,13 +97,13 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
           throw new Error("The events API returned an invalid response.");
         }
 
-        const mapEvents = mapResult.map(adaptMapEvent);
-        const joinedEvents = joinedResult.map(adaptMapEvent);
+        const mapEvents = mapResult.map((event) => adaptMapEvent(event));
+        const joinedEvents = joinedResult.map((event) => adaptMapEvent(event));
         const createdEvents = createdResult.map((event) => ({
           ...adaptMapEvent(event),
           createdByUser: true,
         }));
-        const historyEvents = historyResult.map(adaptMapEvent);
+        const historyEvents = historyResult.map((event) => adaptMapEvent(event));
 
         if (isActive) {
           setEvents((currentEvents) => {
@@ -165,10 +166,16 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
   }, [accessToken, eventsRetryCount]);
 
   const handleCreatedEvent = async (eventPayload) => {
+    const { lgbtFriendly = false, ...apiPayload } = eventPayload;
+    const womenOnly = Boolean(apiPayload.womenOnly);
     const result = await apiRequest("/events/", {
       method: "POST",
       token: accessToken,
-      body: JSON.stringify(eventPayload),
+      body: JSON.stringify({ ...apiPayload, womenOnly }),
+    });
+    saveStoredEventAudience(result?.id, {
+      womenOnly,
+      lgbtFriendly: !womenOnly && Boolean(lgbtFriendly),
     });
     const createdEvent = { ...adaptMapEvent(result), createdByUser: true };
     setEvents((currentEvents) => [
@@ -238,6 +245,8 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
   };
 
   const handleUpdateEvent = async (event) => {
+    const womenOnly = Boolean(event.womenOnly);
+    const lgbtFriendly = !womenOnly && Boolean(event.lgbtFriendly);
     const result = await apiRequest(`/events/${event.id}`, {
       method: "PATCH",
       token: accessToken,
@@ -253,9 +262,11 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
         lat: event.lat,
         lng: event.lng,
         people: getEventCapacity(event),
-        womenOnly: Boolean(event.womenOnly),
+        womenOnly,
+        ...(event.photoChanged ? { photo: event.photo ?? null } : {}),
       }),
     });
+    saveStoredEventAudience(result?.id ?? event.id, { womenOnly, lgbtFriendly });
     const updatedEvent = adaptMapEvent(result);
     const isUpcoming = updatedEvent.status === "published";
 
@@ -384,7 +395,10 @@ function App({ accessToken, onSessionEnded, onUserUpdated, user }) {
     setActiveTab("Profile");
   };
 
-  const visibleEvents = events.filter((event) => isEventVisibleToGender(event, userGender));
+  const effectiveUserGender = user?.gender || userGender;
+  const visibleEvents = events.filter((event) =>
+    isEventVisibleToGender(event, effectiveUserGender),
+  );
   const joinedEventIds = new Set(
     myEventGroups.joined.map((event) => event.id),
   );

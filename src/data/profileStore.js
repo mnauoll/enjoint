@@ -79,6 +79,78 @@ export function getInstagramUrl(handle) {
   return `https://instagram.com/${encodeURIComponent(clean)}`;
 }
 
+export function normalizeFacebookHandle(handle) {
+  if (typeof handle !== "string") return "";
+  let cleaned = handle.trim();
+  if (!cleaned) return "";
+  cleaned = cleaned.replace(/^https?:\/\/(www\.)?facebook\.com\//i, "");
+  cleaned = cleaned.replace(/^(www\.)?facebook\.com\//i, "");
+  cleaned = cleaned.split(/[?#]/)[0];
+  cleaned = cleaned.replace(/\/+$/g, "");
+  cleaned = cleaned.replace(/^@+/, "");
+  return cleaned.trim();
+}
+
+export function getFacebookUrl(handle) {
+  const clean = normalizeFacebookHandle(handle);
+  if (!clean) return "";
+  return `https://facebook.com/${encodeURIComponent(clean)}`;
+}
+
+const FACEBOOK_STORAGE_PREFIX = "enjoint-facebook:";
+
+export function saveFacebookProfile(userOrKey, facebook, storage) {
+  const userKey = getProfileUserKey(userOrKey);
+  const resolvedStorage = resolveStorage(storage);
+  if (!resolvedStorage || !userKey) return;
+  try {
+    resolvedStorage.setItem(
+      `${FACEBOOK_STORAGE_PREFIX}${userKey}`,
+      JSON.stringify({
+        facebookHandle: normalizeFacebookHandle(facebook?.facebookHandle),
+        facebookConnected: Boolean(
+          facebook?.facebookConnected && facebook?.facebookHandle,
+        ),
+      }),
+    );
+  } catch (error) {
+    console.error("Unable to save Facebook profile:", error);
+  }
+}
+
+export function readFacebookProfile(userOrKey, storage) {
+  const userKey = getProfileUserKey(userOrKey);
+  const resolvedStorage = resolveStorage(storage);
+  if (!resolvedStorage || !userKey) {
+    return { facebookHandle: "", facebookConnected: false };
+  }
+  try {
+    const raw = resolvedStorage.getItem(`${FACEBOOK_STORAGE_PREFIX}${userKey}`);
+    if (!raw) return { facebookHandle: "", facebookConnected: false };
+    const parsed = JSON.parse(raw);
+    return {
+      facebookHandle: normalizeFacebookHandle(parsed?.facebookHandle),
+      facebookConnected: Boolean(parsed?.facebookConnected),
+    };
+  } catch {
+    return { facebookHandle: "", facebookConnected: false };
+  }
+}
+
+export function withFacebookProfile(user, storage) {
+  if (!user || typeof user !== "object") return user;
+  const local = readFacebookProfile(user, storage);
+  const facebookHandle =
+    normalizeFacebookHandle(user.facebookHandle) || local.facebookHandle;
+  return {
+    ...user,
+    facebookHandle,
+    facebookConnected: Boolean(
+      user.facebookConnected || local.facebookConnected || facebookHandle,
+    ),
+  };
+}
+
 export function getProfileHandle(username) {
   if (typeof username !== "string") return "member";
   const slug = username
@@ -186,6 +258,9 @@ export function hasBackendProfileChanges(profile, savedProfile, profilePhoto) {
     (profile?.instagram || "") !== (savedProfile?.instagram || "") ||
     Boolean(profile?.instagramConnected) !==
       Boolean(savedProfile?.instagramConnected) ||
+    (profile?.facebook || "") !== (savedProfile?.facebook || "") ||
+    Boolean(profile?.facebookConnected) !==
+      Boolean(savedProfile?.facebookConnected) ||
     (profilePhoto || "") !== (savedProfile?.photo || "")
   );
 }
